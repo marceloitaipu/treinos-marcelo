@@ -28,6 +28,67 @@ function obterIds(tipoIndex, treinoIndex) {
     };
 }
 
+// Chaves de treino e progresso de todas as versões do app
+const CHAVES_TREINO = /^(marceloTreinos|marceloTreinosV2|treinos|historicoTreinos|marceloHistorico|marceloHistoricoV2|tempoDescanso)$|^(peso_|series_|reps_|concluido_|serie_concluida_|sets_)/;
+const CHAVE_COPIA   = 'marceloCopiaAntesV4';
+
+/** Guarda, uma única vez, os dados como estavam antes de qualquer conversão. */
+function guardarCopiaOriginal() {
+    if (localStorage.getItem(CHAVE_COPIA)) return;
+    const copia = {};
+    Object.keys(localStorage).forEach(function(k) {
+        if (CHAVES_TREINO.test(k)) copia[k] = localStorage.getItem(k);
+    });
+    if (Object.keys(copia).length > 0) localStorage.setItem(CHAVE_COPIA, JSON.stringify(copia));
+}
+
+/**
+ * Converte os dados da v3.x para o controle por série (sets_):
+ *  - séries/reps/peso gravados no próprio exercício (t._metas)
+ *  - peso_T_t_E_serieN e reps_T_t_E_serieN (por índice)
+ * Rodar depois de garantirIds() e antes de migrarChavesLegadas().
+ */
+function importarSeriesV3(lista) {
+    const numero = function(v) { return Math.max(0, parseFloat(String(v || '').replace(',', '.')) || 0); };
+
+    lista.forEach(function(tipo, ti) {
+        tipo.treinos.forEach(function(treino, tni) {
+            const metas = treino._metas || [];
+            delete treino._metas;
+            (treino.exercicios || []).forEach(function(_, ei) {
+                const idx   = ti + '_' + tni + '_' + ei;
+                const meta  = metas[ei] || {};
+                const temPorSerie = Object.keys(localStorage).some(function(k) {
+                    return k.startsWith('peso_' + idx + '_serie') || k.startsWith('reps_' + idx + '_serie');
+                });
+                if (!temPorSerie && !numero(meta.series) && !numero(meta.reps) && !numero(meta.peso)) return;
+                if (localStorage.getItem(setsKey(tipo.id, treino.id, ei))) return;
+
+                const total = Math.min(20, Math.max(1, Math.floor(
+                    numero(localStorage.getItem('series_' + idx)) || numero(meta.series) || 3
+                )));
+                const pesoBase = localStorage.getItem('peso_' + idx) || meta.peso;
+                const repsBase = localStorage.getItem('reps_' + idx) || meta.reps;
+                const sets = [];
+                for (let s = 1; s <= total; s++) {
+                    sets.push({
+                        weight:    numero(localStorage.getItem('peso_' + idx + '_serie' + s) || pesoBase),
+                        reps:      Math.floor(numero(localStorage.getItem('reps_' + idx + '_serie' + s) || repsBase)),
+                        completed: false
+                    });
+                }
+                saveSets(tipo.id, treino.id, ei, sets);
+            });
+        });
+    });
+
+    // Já convertidas (e guardadas na cópia original): não reaplicar depois de "Zerar"
+    Object.keys(localStorage).forEach(function(k) {
+        if (/^(peso|reps)_\d+_\d+_\d+_serie\d+$/.test(k) || /^reps_\d+_\d+_\d+$/.test(k) ||
+            /^serie_concluida_\d+_\d+_\d+_\d+$/.test(k)) localStorage.removeItem(k);
+    });
+}
+
 function migrarChavesLegadas() {
     // Sempre executa: a versão antiga do app ainda pode ter gravado chaves por índice
     const prefixos = ['peso_', 'series_', 'concluido_'];

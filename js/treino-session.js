@@ -19,8 +19,8 @@ function iniciarTreino(index) {
         if (e.target === modal) fecharModalTreinoComConfirmacao(tipoAtualIndex, index);
     });
 
-    // Timer HTML com tempo de descanso padrão de 60s
-    var timerHtml = criarTimerHTML(60);
+    // Timer com o último tempo de descanso escolhido
+    var timerHtml = criarTimerHTML(tempoDescansoSalvo());
 
     // Lista de exercícios com controle por série
     var exerciciosDiv = document.createElement('div');
@@ -52,8 +52,8 @@ function iniciarTreino(index) {
     modal.appendChild(conteudo);
     document.body.appendChild(modal);
 
-    timerTotal = 60;
-    timerAtual = 60;
+    timerTotal = tempoDescansoSalvo();
+    timerAtual = timerTotal;
     atualizarDisplayTimer();
     modalTreinoAberto = { tipoIndex: tipoAtualIndex, treinoIndex: index };
     _treinoStartedAt = new Date(); // registra horário de início

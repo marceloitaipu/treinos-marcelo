@@ -31,6 +31,11 @@ function criarTimerHTML(descansoSugerido) {
     </div>`;
 }
 
+function tempoDescansoSalvo() {
+    const seg = parseInt(localStorage.getItem('tempoDescanso'));
+    return seg >= 5 && seg <= 600 ? seg : 60;
+}
+
 function definirTimer() {
     const input = document.getElementById('timerInputSeg');
     const val   = parseInt(input.value);
@@ -39,6 +44,7 @@ function definirTimer() {
         return;
     }
     pararTimer();
+    localStorage.setItem('tempoDescanso', val);
     timerTotal  = val;
     timerAtual  = val;
     atualizarDisplayTimer();

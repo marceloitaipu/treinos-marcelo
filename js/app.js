@@ -7,8 +7,10 @@
 
 document.addEventListener('DOMContentLoaded', function () {
     console.log('💪 Inicializando Treinos Marcelo com 7 tipos...');
+    guardarCopiaOriginal();     // cópia intacta dos dados antes de converter
     carregarTreinosSalvos();
     garantirIds(todosTipos);    // garante IDs em todos os tipos/treinos
+    importarSeriesV3(todosTipos); // séries, reps e pesos da v3.x
     migrarChavesLegadas();      // migra chaves legadas de índice para ID
     salvarTodosOsTreinos();     // persiste os IDs recém-atribuídos
     carregarTreinos();

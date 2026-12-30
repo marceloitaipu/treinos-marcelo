@@ -13,6 +13,7 @@ function exportarBackup() {
         treinos: todosTipos,
         historico:   JSON.parse(localStorage.getItem('marceloHistorico')  || '[]'),
         historicoV2: JSON.parse(localStorage.getItem(HIST_V2_KEY)         || '[]'),
+        copiaAntesV4: localStorage.getItem(CHAVE_COPIA) || undefined,
         pesos: {}
     };
     // Exportar pesos legados e séries (novo formato)
@@ -69,7 +70,7 @@ function processarImportacao(event) {
                 if (!pesosImport && dados.localStorage) {
                     pesosImport = {};
                     Object.entries(dados.localStorage).forEach(([k, v]) => {
-                        if (k.startsWith('peso_') || k.startsWith('concluido_') || k.startsWith('series_')) {
+                        if (/^(peso_|series_|reps_|concluido_|serie_concluida_)/.test(k)) {
                             pesosImport[k] = v;
                         }
                     });
@@ -140,7 +141,9 @@ function processarImportacao(event) {
 
             // Re-executa migração para tratar chaves legadas do backup
             localStorage.removeItem('marceloChavesMigradas');
+            importarSeriesV3(todosTipos);
             migrarChavesLegadas();
+            salvarTodosOsTreinos();
             carregarTreinos();
             renderDashboard();
             mostrarNotificacao('📂 Backup restaurado com sucesso! (' + validos.length + ' tipos)');
