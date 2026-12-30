@@ -34,8 +34,9 @@ function registrarHistorico(tipoIndex, treinoIndex, treinoNome, exercicios, star
         var reps = done.reduce(function(a, s) { return a + (parseInt(s.reps) || 0); }, 0);
         return ex + ' (' + done.length + 'x' + (maxW > 0 ? maxW + 'kg' : '') + (reps > 0 ? ' · ' + reps + 'reps' : '') + ')';
     });
-    var v1Hist = JSON.parse(localStorage.getItem('marceloHistorico') || '[]');
+    var v1Hist = carregarHistoricoV1();
     v1Hist.unshift({
+        v2Id:      v2.id, // liga ao registro V2 para não duplicar na lista
         data:      new Date().toLocaleString('pt-BR'),
         tipo:      todosTipos[tipoIndex] ? todosTipos[tipoIndex].nome : '',
         nome:      treinoNome,
@@ -75,7 +76,7 @@ function verHistorico() {
 
     var tipoBtnsHtml = tiposNoHist.map(function(t, i) {
         return '<button class="hist-tipo-btn' + (i === 0 ? ' ativo' : '') + '" ' +
-               'onclick="_setHistFiltroTipo(\'' + esc(t) + '\')">' + esc(t) + '</button>';
+               'onclick="_setHistFiltroTipo(' + jsArg(t) + ')">' + esc(t) + '</button>';
     }).join('');
 
     conteudo.innerHTML =
@@ -151,7 +152,7 @@ function _renderHistoricoLista() {
         var days    = parseInt(_histFiltros.periodo);
         var cutoff  = new Date();
         cutoff.setDate(cutoff.getDate() - days);
-        var cutoffIso = cutoff.toISOString().slice(0, 10);
+        var cutoffIso = dataLocalISO(cutoff);
         hist = hist.filter(function(h) { return h.date >= cutoffIso; });
     }
 
@@ -219,9 +220,9 @@ function _histCardV2HTML(h) {
             : '') +
         '<div class="hist-card-footer">' +
             '<button class="btn-hist-detalhe" ' +
-                'onclick="verDetalhesTreino(\'' + esc(h.id) + '\')">\uD83D\uDD0D Detalhes</button>' +
+                'onclick="verDetalhesTreino(' + jsArg(h.id) + ')">\uD83D\uDD0D Detalhes</button>' +
             '<button class="btn-hist-del" ' +
-                'onclick="excluirHistoricoItem(\'' + esc(h.id) + '\',2,null)" ' +
+                'onclick="excluirHistoricoItem(' + jsArg(h.id) + ',2,null)" ' +
                 'title="Excluir este registro">\uD83D\uDDD1</button>' +
         '</div>' +
     '</div>';
@@ -258,7 +259,7 @@ function _histCardV1HTML(h) {
         '<div class="hist-card-footer">' +
             '<span class="hist-v1-label">Registro legado</span>' +
             '<button class="btn-hist-del" ' +
-                'onclick="excluirHistoricoItem(null,1,\'' + esc(h._v1Key) + '\')" ' +
+                'onclick="excluirHistoricoItem(null,1,' + jsArg(h._v1Key) + ')" ' +
                 'title="Excluir este registro">\uD83D\uDDD1</button>' +
         '</div>' +
     '</div>';
@@ -350,7 +351,7 @@ function verDetalhesTreino(histId) {
         '<div class="hist-det-exercises">' + exHtml + '</div>' +
         '<div class="modal-footer" style="display:flex;gap:10px;justify-content:space-between;">' +
             '<button class="btn-fechar" style="flex:1" onclick="_fecharDetalheHist()">\u2190 Voltar</button>' +
-            '<button class="btn-zerar" onclick="excluirHistoricoItem(\'' + esc(h.id) + '\',2,null,true)">' +
+            '<button class="btn-zerar" onclick="excluirHistoricoItem(' + jsArg(h.id) + ',2,null,true)">' +
                 '\uD83D\uDDD1 Excluir</button>' +
         '</div>';
 
@@ -383,6 +384,7 @@ function excluirHistoricoItem(id, version, v1Key, fromDetail) {
     }
     if (fromDetail) _fecharDetalheHist();
     _renderHistoricoLista();
+    renderDashboard();
     mostrarNotificacao('\uD83D\uDDD1 Registro exclu\u00EDdo', 'warning');
 }
 
@@ -391,6 +393,7 @@ function limparHistorico() {
     localStorage.removeItem('marceloHistorico');
     localStorage.removeItem(HIST_V2_KEY);
     _renderHistoricoLista();
+    renderDashboard();
     mostrarNotificacao('\uD83D\uDDD1 Hist\u00F3rico apagado!', 'warning');
 }
 

@@ -105,13 +105,14 @@ function _evExercicioDestaque(mapaEx) {
     var melhor = null, melhorPct = -Infinity;
     Object.keys(mapaEx).forEach(function(nome) {
         var s = mapaEx[nome];
-        if (s.length < 2) return;
-        var base  = s[0].volume || 1;
+        // Sem volume inicial (peso corporal) não há base para calcular %
+        if (s.length < 2 || !s[0].volume) return;
+        var base  = s[0].volume;
         var atual = s[s.length - 1].volume || 0;
         var pct   = ((atual - base) / Math.max(base, 1)) * 100;
         if (pct > melhorPct) { melhorPct = pct; melhor = nome; }
     });
-    return melhor ? { nome: melhor, pct: Math.round(melhorPct) } : null;
+    return melhor && Math.round(melhorPct) > 0 ? { nome: melhor, pct: Math.round(melhorPct) } : null;
 }
 
 // =============================================
@@ -173,9 +174,11 @@ function _evStatsExercicio(sessoes) {
 
 function _evISOWeek(dateStr) {
     var d    = new Date(dateStr + 'T12:00:00');
-    var jan1 = new Date(d.getFullYear(), 0, 1);
-    var week = Math.ceil(((d - jan1) / 86400000 + jan1.getDay() + 1) / 7);
-    return d.getFullYear() + '-S' + String(week).padStart(2, '0');
+    // Semana ISO 8601 (segunda a domingo): pertence ao ano da sua quinta-feira
+    d.setDate(d.getDate() + 3 - (d.getDay() + 6) % 7);
+    var ano  = d.getFullYear();
+    var week = 1 + Math.floor((d - new Date(ano, 0, 1, 12)) / 86400000 / 7);
+    return ano + '-S' + String(week).padStart(2, '0');
 }
 
 function _evMapaSemana(hist, campo) {
@@ -432,7 +435,7 @@ function _renderEstatExercicio(exNome, histParam) {
     // ── Mini Gráfico Canvas ───────────────────────────────────────
     var canvasHTML =
         '<div class="evol-canvas-wrap">' +
-            '<p class="evol-canvas-title">Volume por sessão</p>' +
+            '<p class="evol-canvas-title">Volume por sessão (últimas 8)</p>' +
             '<canvas id="canvas-evol-ex" height="100"></canvas>' +
         '</div>';
 
@@ -440,7 +443,7 @@ function _renderEstatExercicio(exNome, histParam) {
 
     // Desenhar após DOM update
     setTimeout(function() {
-        _evDesenharCanvas('canvas-evol-ex', sessoes);
+        _evDesenharCanvas('canvas-evol-ex', sessoes.slice(-8)); // mais que isso, as datas se sobrepõem
     }, 0);
 }
 

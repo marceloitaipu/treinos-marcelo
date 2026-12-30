@@ -29,7 +29,7 @@ function obterIds(tipoIndex, treinoIndex) {
 }
 
 function migrarChavesLegadas() {
-    if (localStorage.getItem('marceloChavesMigradas') === 'v2') return;
+    // Sempre executa: a versão antiga do app ainda pode ter gravado chaves por índice
     const prefixos = ['peso_', 'series_', 'concluido_'];
     const keysParaMigrar = [];
     Object.keys(localStorage).forEach(function(k) {
@@ -59,15 +59,6 @@ function migrarChavesLegadas() {
     console.log('✅ Migração de chaves concluída');
 }
 
-// =============================================
-//  TIMER DE DESCANSO
-// =============================================
-let timerInterval = null;
-let timerTotal    = 60;
-let timerAtual    = 60;
-let timerRodando  = false;
-
-
 function carregarTreinosSalvos() {
     // Suporta chave nova ('marceloTreinos') e legada ('marceloTreinosV2', 'treinos')
     const raw = localStorage.getItem('marceloTreinos')
@@ -78,15 +69,10 @@ function carregarTreinosSalvos() {
         const dados = JSON.parse(raw);
         const lista = Array.isArray(dados) ? dados : (dados.treinos || dados.tipos || []);
         if (!Array.isArray(lista) || lista.length === 0) return;
-        const normalizada = normalizarExercicios(lista);
-        normalizada.forEach((tipo, i) => {
-            if (!tipo || !tipo.treinos) return;
-            if (i < todosTipos.length) {
-                todosTipos[i] = tipo;
-            } else {
-                todosTipos.push(tipo);
-            }
-        });
+        const normalizada = normalizarExercicios(lista).filter(t => t && Array.isArray(t.treinos));
+        if (normalizada.length === 0) return;
+        // Substitui a lista inteira: mesclar por índice faria tipos deletados voltarem
+        todosTipos.splice(0, todosTipos.length, ...normalizada);
         // Migra histórico legado (chave 'historicoTreinos' → 'marceloHistorico')
         const histLegado = localStorage.getItem('historicoTreinos');
         if (histLegado && !localStorage.getItem('marceloHistorico')) {
@@ -101,8 +87,3 @@ function carregarTreinosSalvos() {
 function salvarTodosOsTreinos() {
     localStorage.setItem('marceloTreinos', JSON.stringify(todosTipos));
 }
-
-// =============================================
-//  NAVEGAÇÃO PRINCIPAL
-// =============================================
-function carregarTreinos() {

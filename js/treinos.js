@@ -77,8 +77,3 @@ function carregarTreinosTipo(tipoIndex) {
         container.appendChild(card);
     });
 }
-
-// =============================================
-//  MODAL INICIAR TREINO
-// =============================================
-function iniciarTreino(index) {

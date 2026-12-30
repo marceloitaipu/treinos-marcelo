@@ -51,6 +51,32 @@ function clearSets(tipoId, treinoId, exercicioIdx) {
     localStorage.removeItem('concluido_' + tipoId + '_' + treinoId + '_' + exercicioIdx);
 }
 
+/** Desmarca as séries após finalizar, mantendo peso e reps para a próxima sessão. */
+function desmarcarSeries(tipoId, treinoId, totalExercicios) {
+    for (var i = 0; i < totalExercicios; i++) {
+        var sets = loadSets(tipoId, treinoId, i);
+        if (!sets.some(function(s) { return s.completed; })) continue;
+        sets.forEach(function(s) { s.completed = false; });
+        saveSets(tipoId, treinoId, i, sets);
+        localStorage.removeItem('concluido_' + tipoId + '_' + treinoId + '_' + i);
+    }
+}
+
+/**
+ * Realinha as séries salvas quando a lista de exercícios é editada.
+ * origens[novoIdx] = índice antigo do exercício, ou null se for novo.
+ */
+function remapearSeries(tipoId, treinoId, totalAntigo, origens) {
+    var antigas = [];
+    for (var i = 0; i < totalAntigo; i++) {
+        antigas.push(loadSets(tipoId, treinoId, i));
+        clearSets(tipoId, treinoId, i);
+    }
+    origens.forEach(function(origem, novoIdx) {
+        if (origem !== null && antigas[origem]) saveSets(tipoId, treinoId, novoIdx, antigas[origem]);
+    });
+}
+
 // -------- CÁLCULO DE VOLUME --------
 
 function calcSetVolume(set) {
@@ -72,32 +98,32 @@ function calcExerciseSummary(sets) {
 }
 
 function formatSetVol(set) {
-    var v = calcSetVolume(set);
-    if (!v) return '\u2014';
-    if (v >= 1000) return (v / 1000).toFixed(1) + 't';
-    return v + '\u00a0kg';
+    return histFormatVolume(calcSetVolume(set));
 }
 
 // -------- HISTÓRICO — BUSCA ÚLTIMO TREINO --------
 
 function getLastSetsForExercise(exercicioNome, treinoNome) {
-    try {
-        var hist = JSON.parse(localStorage.getItem('marceloHistorico') || '[]');
+    // Usa o histórico V2 (mais recente primeiro); só séries realmente feitas
+    var hist = carregarHistoricoV2();
+    function buscar(mesmoTreino) {
         for (var i = 0; i < hist.length; i++) {
-            var entry = hist[i];
-            if (entry.nome !== treinoNome) continue;
-            if (!Array.isArray(entry.exerciciosSeries)) continue;
-            for (var j = 0; j < entry.exerciciosSeries.length; j++) {
-                var ex = entry.exerciciosSeries[j];
-                if (ex.name === exercicioNome && Array.isArray(ex.sets) && ex.sets.length > 0) {
-                    return ex.sets.map(function(s) {
+            if (mesmoTreino && hist[i].workoutName !== treinoNome) continue;
+            var exercicios = hist[i].exercises || [];
+            for (var j = 0; j < exercicios.length; j++) {
+                if (exercicios[j].name !== exercicioNome) continue;
+                var feitas = (exercicios[j].sets || []).filter(function(s) { return s.completed; });
+                if (feitas.length > 0) {
+                    return feitas.map(function(s) {
                         return { weight: s.weight || 0, reps: s.reps || 0, completed: false };
                     });
                 }
             }
         }
-    } catch(e) {}
-    return null;
+        return null;
+    }
+    // Prefere o mesmo treino; senão, o mesmo exercício em qualquer treino
+    return buscar(true) || buscar(false);
 }
 
 /** Coleta as séries de todos os exercícios para salvar no histórico. */

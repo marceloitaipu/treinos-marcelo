@@ -1,84 +1,74 @@
-// Versão com timestamp para forçar atualização
-const CACHE_VERSION = 'v8.0.0';
-const CACHE_NAME = `tm-${CACHE_VERSION}-${Date.now()}`;
-const urlsToCache = [
-    '/',
-    '/index.html',
-    '/manifest.json',
-    '/css/style.css',
-    '/js/utils.js',
-    '/js/data.js',
-    '/js/storage.js',
-    '/js/series.js',
-    '/js/timer.js',
-    '/js/treinos.js',
-    '/js/treino-session.js',
-    '/js/historico-detalhado.js',
-    '/js/historico.js',
-    '/js/evolucao.js',
-    '/js/dashboard.js',
-    '/js/backup.js',
-    '/js/app.js'
+// Aumente a versão ao publicar mudanças nos arquivos abaixo.
+const CACHE_PREFIX = 'tm-';
+const CACHE_NAME   = CACHE_PREFIX + 'v9.0.0';
+const TEMPO_LIMITE_REDE_MS = 3000;
+
+// Caminhos relativos: funciona na raiz (Firebase) e em subpasta (GitHub Pages).
+const ARQUIVOS = [
+    './',
+    'index.html',
+    'manifest.json',
+    'icons/icon-192.png',
+    'icons/icon-512.png',
+    'css/style.css',
+    'js/utils.js',
+    'js/data.js',
+    'js/storage.js',
+    'js/series.js',
+    'js/timer.js',
+    'js/treinos.js',
+    'js/treino-session.js',
+    'js/historico-detalhado.js',
+    'js/historico.js',
+    'js/evolucao.js',
+    'js/dashboard.js',
+    'js/backup.js',
+    'js/app.js'
 ];
 
 self.addEventListener('install', (event) => {
-  console.log('🔄 Service Worker instalando versão:', CACHE_VERSION);
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      console.log('📦 Cacheando assets:', urlsToCache);
-      // Adicionar query string para forçar atualização
-      const urlsComTimestamp = urlsToCache.map(url => `${url}?v=${Date.now()}`);
-      return cache.addAll(urlsComTimestamp);
-    })
-  );
-  // Forçar ativação imediata
-  self.skipWaiting();
+    event.waitUntil(
+        caches.open(CACHE_NAME)
+            // cache: 'reload' ignora o cache HTTP e baixa a versão atual
+            .then((cache) => cache.addAll(ARQUIVOS.map((url) => new Request(url, { cache: 'reload' }))))
+            .then(() => self.skipWaiting())
+    );
 });
 
 self.addEventListener('activate', (event) => {
-  console.log('✅ Service Worker ativando versão:', CACHE_VERSION);
-  event.waitUntil(
-    caches.keys().then((keys) => {
-      console.log('🗑️ Limpando caches antigos:', keys.filter(k => k !== CACHE_NAME));
-      return Promise.all(
-        keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))
-      );
-    })
-  );
-  // Assumir controle imediato de todas as páginas
-  return self.clients.claim();
+    event.waitUntil(
+        caches.keys()
+            // Só os caches deste app: outros projetos podem dividir o mesmo domínio
+            .then((nomes) => Promise.all(
+                nomes.filter((n) => n.startsWith(CACHE_PREFIX) && n !== CACHE_NAME).map((n) => caches.delete(n))
+            ))
+            .then(() => self.clients.claim())
+    );
 });
 
-self.addEventListener('fetch', (event) => {
-  const req = event.request;
-  // Only handle GET
-  if (req.method !== 'GET') return;
+// Rede primeiro; se falhar ou demorar (sinal ruim na academia), usa o cache.
+async function redeComCache(event) {
+    const cache = await caches.open(CACHE_NAME);
+    const rede = fetch(event.request, { cache: 'no-cache' }).then((res) => {
+        if (res.ok) event.waitUntil(cache.put(event.request, res.clone()));
+        return res;
+    });
+    const doCache = async () =>
+        (await cache.match(event.request, { ignoreSearch: true })) ||
+        (event.request.mode === 'navigate' ? cache.match('index.html') : undefined);
 
-  // Estratégia: Network First para HTML (sempre busca do servidor)
-  const isHTMLRequest = req.url.includes('.html') || req.url.endsWith('/');
-  
-  if (isHTMLRequest) {
-    // Network First com cache-bypass - sempre busca a versão mais recente
-    event.respondWith(
-      fetch(req, { cache: 'no-cache' })
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-          return res;
-        })
-        .catch(() => caches.match(req))
-    );
-  } else {
-    // Cache First para assets estáticos
-    event.respondWith(
-      caches.match(req).then((cached) => {
-        if (cached) return cached;
-        return fetch(req).then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-          return res;
-        });
-      })
-    );
-  }
+    const limite = new Promise((resolve) => setTimeout(resolve, TEMPO_LIMITE_REDE_MS));
+    try {
+        const rapida = await Promise.race([rede, limite]);
+        if (rapida) return rapida;
+    } catch (e) {
+        return (await doCache()) || Response.error();
+    }
+    return (await doCache()) || rede;
+}
+
+self.addEventListener('fetch', (event) => {
+    if (event.request.method !== 'GET') return;
+    if (new URL(event.request.url).origin !== self.location.origin) return;
+    event.respondWith(redeComCache(event));
 });

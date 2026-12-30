@@ -8,15 +8,31 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: "pages"
-  cancel-in-progress: false
 
 jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verificar sintaxe do JavaScript
+        run: |
+          for arquivo in js/*.js sw.js; do
+            node --check "$arquivo" || exit 1
+          done
+
   deploy:
+    needs: verificar
+    # Só publica o que entrou na main, nunca um pull request aberto
+    if: github.event_name == 'push'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: "pages"
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -24,15 +40,21 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      
+
+      # Publica só o app: backups, testes e fotos ficam fora do site
+      - name: Montar site
+        run: |
+          mkdir _site
+          cp -r index.html 404.html marcelo-7-tipos-final.html manifest.json sw.js css js icons _site/
+
       - name: Setup Pages
         uses: actions/configure-pages@v4
-      
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: '.'
-      
+          path: _site
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

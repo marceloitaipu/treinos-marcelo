@@ -30,7 +30,7 @@ function exportarBackup() {
     a.href     = url;
     a.download = `treinos-backup-${dataStr}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     mostrarNotificacao('💾 Backup exportado com sucesso!');
 }
 
@@ -116,10 +116,8 @@ function processarImportacao(event) {
 
             // Restaurar treinos
             todosTipos.length = 0;
-            listaTreinos.forEach((tipo, i) => {
-                if (!tipo || !tipo.treinos) return;
-                todosTipos[i] = tipo;
-            });
+            validos.forEach(tipo => todosTipos.push(tipo));
+            tipoAtualIndex = 0; // o backup pode ter menos tipos que a lista atual
             salvarTodosOsTreinos();
 
             // Restaurar histórico V1 legado
@@ -144,6 +142,7 @@ function processarImportacao(event) {
             localStorage.removeItem('marceloChavesMigradas');
             migrarChavesLegadas();
             carregarTreinos();
+            renderDashboard();
             mostrarNotificacao('📂 Backup restaurado com sucesso! (' + validos.length + ' tipos)');
         } catch (err) {
             mostrarNotificacao('❌ Erro ao ler arquivo de backup!', 'error');
@@ -152,8 +151,3 @@ function processarImportacao(event) {
     };
     reader.readAsText(file);
 }
-
-// =============================================
-//  NOVO TIPO DE TREINO
-// =============================================
-function novoTipoTreino() {

@@ -1,12 +1,12 @@
 // =============================================
 //  HISTÓRICO DETALHADO V2 — CAMADA DE DADOS
 //  Formato rico por sessão de treino.
-//  localStorage key: marceloHistoricoV2 (array JSON, max 100)
+//  localStorage key: marceloHistoricoV2 (array JSON, max 500)
 //  Dependências: utils.js, storage.js, series.js
 // =============================================
 
 var HIST_V2_KEY = 'marceloHistoricoV2';
-var HIST_V2_MAX = 100;
+var HIST_V2_MAX = 500;
 
 // ---- ID ----
 
@@ -70,10 +70,12 @@ function construirRegistroV2(tipoIndex, treinoIndex, startedAt) {
     return {
         id:              gerarHistId(),
         version:         2,
-        date:            stAt.toISOString().slice(0, 10),
+        date:            dataLocalISO(stAt),
         startedAt:       stAt.toISOString(),
         finishedAt:      finAt.toISOString(),
         durationMinutes: durMin,
+        tipoId:          _ids.tipoId,
+        treinoId:        _ids.treinoId,
         workoutTypeName: tipo  ? tipo.nome   : '',
         workoutName:     treino ? treino.nome : '',
         totalVolume:     totalVolume,
@@ -93,25 +95,83 @@ function salvarHistoricoV2(registro) {
     localStorage.setItem(HIST_V2_KEY, JSON.stringify(hist));
 }
 
+function _lerListaHistorico(chave) {
+    try {
+        var lista = JSON.parse(localStorage.getItem(chave) || '[]');
+        return Array.isArray(lista) ? lista.filter(Boolean) : [];
+    } catch(e) { return []; }
+}
+
 function carregarHistoricoV2() {
-    try { return JSON.parse(localStorage.getItem(HIST_V2_KEY) || '[]'); }
-    catch(e) { return []; }
+    return _lerListaHistorico(HIST_V2_KEY).map(function(h) {
+        // Registros antigos gravaram a data em UTC; o horário de início é a fonte correta
+        var inicio = new Date(h.startedAt);
+        if (h.startedAt && !isNaN(inicio)) h.date = dataLocalISO(inicio);
+        return h;
+    });
+}
+
+function carregarHistoricoV1() {
+    return _lerListaHistorico('marceloHistorico');
 }
 
 function excluirRegistroV2(id) {
-    var novo = carregarHistoricoV2().filter(function(h) { return h.id !== id; });
-    localStorage.setItem(HIST_V2_KEY, JSON.stringify(novo));
+    var hist     = carregarHistoricoV2();
+    var excluido = hist.filter(function(h) { return h.id === id; })[0];
+    localStorage.setItem(HIST_V2_KEY, JSON.stringify(hist.filter(function(h) { return h.id !== id; })));
+
+    // Remove também a cópia legada, senão ela reaparece na lista
+    if (excluido) {
+        localStorage.setItem('marceloHistorico', JSON.stringify(
+            carregarHistoricoV1().filter(function(h) { return !_v1EhCopiaDe(h, excluido); })
+        ));
+    }
 }
 
 function excluirRegistroV1(v1Key) {
-    try {
-        var hist = JSON.parse(localStorage.getItem('marceloHistorico') || '[]');
-        var novo = hist.filter(function(h) { return (h.data + '__' + h.nome) !== v1Key; });
-        localStorage.setItem('marceloHistorico', JSON.stringify(novo));
-    } catch(e) {}
+    localStorage.setItem('marceloHistorico', JSON.stringify(
+        carregarHistoricoV1().filter(function(h) { return _v1Normalizar(h)._v1Key !== v1Key; })
+    ));
 }
 
 // ---- MERGE V1 + V2 ----
+
+/** Aceita "dd/mm/yyyy, HH:MM:SS" (v4) e ISO (v3.x). Retorna Date ou null. */
+function _v1ParseData(texto) {
+    var m = String(texto || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\D+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+    var d = m
+        ? new Date(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0))
+        : new Date(texto || NaN);
+    return isNaN(d) ? null : d;
+}
+
+/** Converte entradas V1 (v4 e v3.x) para um formato único. */
+function _v1Normalizar(h) {
+    var nome  = h.nome || h.treinoNome || '';
+    var tipo  = h.tipo || h.tipoNome   || '';
+    var data  = _v1ParseData(h.data);
+    return {
+        version:         1,
+        _v1Key:          (h.data || '') + '__' + nome,
+        id:              'v1__' + (h.data || '') + '__' + nome,
+        date:            data ? dataLocalISO(data) : '',
+        dataBR:          data ? data.toLocaleString('pt-BR') : (h.data || ''),
+        workoutTypeName: tipo,
+        workoutName:     nome,
+        exercicios:      (Array.isArray(h.exercicios) ? h.exercicios : []).map(function(ex) {
+            return ex && typeof ex === 'object' ? (ex.nome || '') : ex;
+        })
+    };
+}
+
+/** true se a entrada V1 é a cópia legada gravada junto com o registro V2. */
+function _v1EhCopiaDe(v1, v2) {
+    if (v1.v2Id) return v1.v2Id === v2.id;
+    // Entradas sem v2Id: gravadas no mesmo instante em que o V2 foi finalizado
+    var data = _v1ParseData(v1.data);
+    return !!data && v1.nome === v2.workoutName &&
+           Math.abs(data - new Date(v2.finishedAt)) <= 2000;
+}
 
 /**
  * Retorna lista combinada: V2 primeiro, depois entradas V1 sem duplicata.
@@ -119,41 +179,10 @@ function excluirRegistroV1(v1Key) {
  */
 function carregarHistoricoCompleto() {
     var v2 = carregarHistoricoV2();
-
-    // Índice de pares já presentes no V2
-    var v2Index = {};
-    v2.forEach(function(h) { v2Index[h.date + '||' + h.workoutName] = true; });
-
-    var v1raw = [];
-    try { v1raw = JSON.parse(localStorage.getItem('marceloHistorico') || '[]'); } catch(e) {}
-
-    var v1list = v1raw.map(function(h) {
-        if (h.version >= 2) return null; // não deveria estar aqui
-
-        // Converter data pt-BR "dd/mm/yyyy, HH:MM:SS" → "yyyy-mm-dd"
-        var rawData  = (h.data || '').split(',')[0].trim();
-        var parts    = rawData.split('/');
-        var isoDate  = parts.length === 3
-            ? parts[2].trim() + '-' + parts[1].trim() + '-' + parts[0].trim()
-            : rawData;
-
-        return {
-            version:         1,
-            _v1Key:          h.data + '__' + h.nome,
-            id:              'v1__' + h.data + '__' + h.nome,
-            date:            isoDate,
-            dataBR:          h.data || '',
-            workoutTypeName: h.tipo || '',
-            workoutName:     h.nome || '',
-            exercicios:      Array.isArray(h.exercicios) ? h.exercicios : [],
-            exerciciosSeries: h.exerciciosSeries || null
-        };
-    }).filter(function(h) {
-        if (!h) return false;
-        return !v2Index[h.date + '||' + h.workoutName];
+    var v1 = carregarHistoricoV1().filter(function(h) {
+        return !v2.some(function(r) { return _v1EhCopiaDe(h, r); });
     });
-
-    return v2.concat(v1list);
+    return v2.concat(v1.map(_v1Normalizar));
 }
 
 // ---- FORMAT HELPERS ----
@@ -169,7 +198,7 @@ function histFormatDuration(min) {
 function histFormatVolume(vol) {
     if (!vol || vol < 1) return '\u2014';
     if (vol >= 1000) return (vol / 1000).toFixed(1).replace('.', ',') + 't';
-    return vol.toLocaleString('pt-BR') + '\u00a0kg';
+    return vol.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '\u00a0kg';
 }
 
 function histFormatDateBR(isoDate) {

@@ -9,6 +9,7 @@
 var _treinoStartedAt = null; // timestamp de início da sessão ativa
 
 function iniciarTreino(index) {
+    if (modalTreinoAberto) return; // evita abrir dois modais com toque duplo
     var treino = todosTipos[tipoAtualIndex].treinos[index];
     pararTimer(); // garante que não haja timer ativo de outra sessão
 
@@ -75,6 +76,7 @@ function fecharTreinoModal(tipoIndex, treinoIndex) {
 
     pararTimer();
     registrarHistorico(tipoIndex, treinoIndex, treino.nome, treino.exercicios, _treinoStartedAt);
+    desmarcarSeries(_ids.tipoId, _ids.treinoId, treino.exercicios.length);
     _treinoStartedAt = null;
     fecharModal();
     carregarTreinosTipo(tipoIndex);
@@ -114,7 +116,7 @@ function editarTreino(index) {
     exerciciosDiv.id = 'exercicios-lista';
 
     treino.exercicios.forEach((exercicio, i) => {
-        exerciciosDiv.appendChild(criarItemExercicioEdicao(exercicio, i));
+        exerciciosDiv.appendChild(criarItemExercicioEdicao(exercicio, i, i));
     });
 
     const btnAdd = document.createElement('button');
@@ -176,7 +178,7 @@ function editarTreino(index) {
     document.body.appendChild(modal);
 }
 
-function criarItemExercicioEdicao(nomeExercicio, i) {
+function criarItemExercicioEdicao(nomeExercicio, i, origem) {
     const div = document.createElement('div');
     div.className = 'exercicio-edit';
 
@@ -190,6 +192,7 @@ function criarItemExercicioEdicao(nomeExercicio, i) {
     input.value = nomeExercicio; // valor definido via .value — sem risco de XSS
     input.className = 'exercicio-input';
     input.dataset.index = i;
+    if (origem !== undefined) input.dataset.origem = origem; // índice antes da edição
     input.placeholder = 'Nome do exercício';
 
     div.appendChild(btn);
@@ -235,14 +238,24 @@ function salvarEdicaoTreino(index) {
 
     const inputs = document.querySelectorAll('#exercicios-lista .exercicio-input');
     const novosExercicios = [];
+    const origens = [];
     inputs.forEach(inp => {
         const v = inp.value.trim();
-        if (v) novosExercicios.push(v);
+        if (!v) return;
+        novosExercicios.push(v);
+        origens.push(inp.dataset.origem === undefined ? null : Number(inp.dataset.origem));
     });
 
     if (novosExercicios.length === 0) {
         mostrarNotificacao('⚠️ Pelo menos um exercício é obrigatório!', 'warning');
         return;
+    }
+
+    // As séries são salvas por posição: realinha se exercícios entraram ou saíram
+    const totalAntigo = todosTipos[tipoAtualIndex].treinos[index].exercicios.length;
+    if (origens.length !== totalAntigo || origens.some((o, i) => o !== i)) {
+        const ids = obterIds(tipoAtualIndex, index);
+        remapearSeries(ids.tipoId, ids.treinoId, totalAntigo, origens);
     }
 
     todosTipos[tipoAtualIndex].treinos[index].nome       = novoNome;
@@ -253,7 +266,7 @@ function salvarEdicaoTreino(index) {
     let novaDescFinal = novaDesc;
     if (!novaDesc.trim()) {
         novaDescFinal = `${count} exercício${count !== 1 ? 's' : ''}`;
-    } else if (/^\d+/.test(novaDesc)) {
+    } else if (/^\d+(?=\s*exerc)/i.test(novaDesc)) {
         novaDescFinal = novaDesc.replace(/^\d+/, String(count));
     }
     todosTipos[tipoAtualIndex].treinos[index].descricao = novaDescFinal;
@@ -261,6 +274,7 @@ function salvarEdicaoTreino(index) {
     salvarTodosOsTreinos();
     fecharModal();
     carregarTreinos();
+    renderDashboard();
     mostrarNotificacao('💾 Treino salvo com sucesso!');
 }
 
@@ -278,6 +292,12 @@ function fecharModal() {
 }
 
 function fecharModalTreinoComConfirmacao(tipoIndex, treinoIndex) {
+    // Nada concluído: só fecha, sem gravar um treino vazio no histórico
+    if (!document.querySelector('#exerciciosListaTreino .set-completed')) {
+        _treinoStartedAt = null;
+        fecharModal();
+        return;
+    }
     if (confirm('Finalizar treino e salvar no histórico?\n\nOK = Finalizar e salvar\nCancelar = Manter treino aberto')) {
         fecharTreinoModal(tipoIndex, treinoIndex);
     }

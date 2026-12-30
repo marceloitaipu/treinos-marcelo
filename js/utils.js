@@ -21,6 +21,21 @@ function esc(str) {
         .replace(/'/g, '&#39;');
 }
 
+// Serializa um valor como argumento JS para uso em onclick="fn(...)".
+// esc() sozinho não basta: &#39; volta a ser aspas antes de o JS ser executado.
+function jsArg(valor) {
+    return esc(JSON.stringify(valor === undefined ? null : valor));
+}
+
+// Data no fuso local como "yyyy-mm-dd".
+// toISOString() usa UTC: no Brasil, treinos após 21h cairiam no dia seguinte.
+function dataLocalISO(data) {
+    const d = data || new Date();
+    return d.getFullYear() + '-' +
+           String(d.getMonth() + 1).padStart(2, '0') + '-' +
+           String(d.getDate()).padStart(2, '0');
+}
+
 function gerarId() {
     return Date.now().toString(36) + Math.random().toString(36).substr(2, 5);
 }
