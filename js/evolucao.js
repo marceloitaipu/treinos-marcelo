@@ -177,7 +177,8 @@ function _evISOWeek(dateStr) {
     // Semana ISO 8601 (segunda a domingo): pertence ao ano da sua quinta-feira
     d.setDate(d.getDate() + 3 - (d.getDay() + 6) % 7);
     var ano  = d.getFullYear();
-    var week = 1 + Math.floor((d - new Date(ano, 0, 1, 12)) / 86400000 / 7);
+    // Math.round absorve a hora a mais ou a menos do horário de verão
+    var week = 1 + Math.floor(Math.round((d - new Date(ano, 0, 1, 12)) / 86400000) / 7);
     return ano + '-S' + String(week).padStart(2, '0');
 }
 
