@@ -4769,3 +4769,35 @@ body {
 .nuvem-passos li { margin-bottom: 6px; }
 .nuvem-passos a { color: var(--primary); }
 .nuvem-passos strong { color: var(--text-main); }
+
+/* Exame de bioimpedância */
+.bio-carregar {
+    display: block;
+    width: 100%;
+    margin-bottom: 16px;
+    padding: 12px;
+    border: 1px solid var(--primary);
+    border-radius: var(--radius-md);
+    background: rgba(56, 189, 248, 0.1);
+    color: var(--text-main);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+.bio-carregar small { display: block; margin-top: 2px; font-weight: 400; color: var(--text-muted); }
+.bio-progresso { width: 100%; margin: 12px 0 24px; accent-color: var(--primary); }
+.bio-titulo { margin: 20px 0 6px; font-size: 0.95rem; color: var(--text-main); }
+.bio-nota, .bio-aviso { margin: 0 0 10px; font-size: 0.8rem; line-height: 1.5; color: var(--text-muted); }
+.bio-aviso { color: #fbbf24; }
+.form-compacto .bio-duvida, .form-compacto .bio-duvida input { color: #fbbf24; }
+.form-compacto .bio-duvida input, .form-compacto .bio-falta { border-color: #fbbf24; }
+.bio-hist { display: grid; grid-template-columns: 1.9fr 1fr 1fr 1fr; gap: 6px; align-items: center; }
+.bio-hist span { font-size: 0.75rem; color: var(--text-muted); }
+.form-compacto .bio-hist input { min-width: 0; margin: 0; padding: 8px 6px; font-size: 0.82rem; }
+.bio-tabela { width: 100%; border-collapse: collapse; font-size: 0.82rem; font-variant-numeric: tabular-nums; }
+.bio-tabela th, .bio-tabela td { padding: 7px 4px; border-top: 1px solid var(--border); text-align: right; color: var(--text-main); white-space: nowrap; }
+.bio-tabela th, .bio-tabela td:first-child { color: var(--text-muted); font-weight: 400; }
+.bio-tabela th { border-top: 0; }
+.bio-tabela td:first-child { text-align: left; white-space: normal; }
+.med-item details { margin-top: 4px; }
+.med-item summary { color: var(--primary); cursor: pointer; }

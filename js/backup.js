@@ -486,11 +486,7 @@ function _importarMesclar(dados) {
     salvarConfigExercicios(cfg);
 
     // Medidas: um registro por dia
-    var medidas = carregarMedidas();
-    (Array.isArray(d.bodyMeasurements) ? d.bodyMeasurements : []).forEach(function(m) {
-        if (m && !medidas.some(function(x) { return x.date === m.date; })) medidas.push(m);
-    });
-    salvarMedidas(medidas);
+    salvarMedidas(medidasJuntar(carregarMedidas(), Array.isArray(d.bodyMeasurements) ? d.bodyMeasurements : []));
 
     // Biblioteca: mescla por id
     if (Array.isArray(d.exerciseLibrary) && d.exerciseLibrary.length) {
