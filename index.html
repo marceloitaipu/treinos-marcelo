@@ -43,6 +43,8 @@
     <!-- Input oculto para importar arquivo JSON -->
     <input type="file" id="inputImportacao" accept=".json" style="display:none" onchange="processarImportacao(event)">
 
+    <input type="file" id="inputBioimpedancia" accept="image/*" style="display:none" onchange="processarBioimpedancia(event)">
+
     <!-- Dashboard inicial -->
     <div id="dashboard"></div>
     <div class="dash-divider"></div>
@@ -75,6 +77,7 @@
     <script src="js/dashboard.js"></script>
     <script src="js/analise.js"></script>
     <script src="js/medidas.js"></script>
+    <script src="js/bioimpedancia.js"></script>
     <script src="js/backup.js"></script>
     <script src="js/nuvem.js"></script>
     <script src="js/pwa.js"></script>

@@ -118,6 +118,35 @@
 </div>
 
 <script>
+// Folha fictícia no layout do InBody270S (valores inventados), para testar o leitor
+async function folhaFicticia(largura) {
+  var k = largura / 691, c = document.createElement('canvas');
+  c.width = largura; c.height = Math.round(977 * k);
+  var g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.scale(k, k); g.translate(0, 63);
+  g.fillStyle = '#8c2a1c'; g.fillRect(0, -1.5, 428, 3); g.fillRect(0, 875.5, 691, 3);
+  g.fillStyle = '#dfe3e7'; g.fillRect(31, 505, 191, 197);
+  var t = function(s, x, y, tam, lado) { g.fillStyle = '#111'; g.font = tam + 'px Arial, sans-serif'; g.textAlign = lado || 'right'; g.textBaseline = 'middle'; g.fillText(s, x, y); };
+  t('15.06.2026. 09:41', 326, 28, 12, 'left'); t('180cm', 155.5, 28, 12, 'left');
+  t('47,3', 347.5, 91, 13); t('12,8', 347.5, 113, 13); t('4,37', 347.5, 134.5, 13); t('15,5', 347.5, 157, 13); t('80,0', 347.5, 178, 13);
+  t('83', 548, 103, 22); t('6,2', 571, 175, 12); t('0,86', 487, 337, 12, 'center'); t('7', 512, 385, 13, 'center');
+  t('64,5', 570.5, 419.5, 12); t('1763', 571, 435, 12);
+  t('3,52kg', 78, 527, 12, 'center'); t('3,47kg', 174, 527, 12, 'center'); t('27,6kg', 124, 578, 12, 'center'); t('9,68kg', 78, 629, 12, 'center'); t('9,74kg', 174, 629, 12, 'center');
+  g.fillStyle = '#000'; g.fillRect(112, 293, 150, 6); g.fillRect(112, 439, 110, 6);
+  t('36,0', 267, 299, 12, 'left'); t('19,4', 227, 445, 12, 'left');
+  var datas = ['10.01.25.', '14.03.25.', '20.05.25.', '08.08.25.', '17.10.25.', '05.12.25.', '23.02.26.', '15.06.26.'];
+  var hist = [[755, [88.4, 87.1, 85.9, 84.6, 83.2, 82.7, 81.3, 80.0]], [788, [33.1, 33.4, 33.9, 34.2, 34.8, 35.1, 35.6, 36.0]], [821, [27.3, 26.2, 24.8, 23.5, 22.1, 21.4, 20.3, 19.4]]];
+  var xs = [131, 171, 210.5, 250.5, 290.5, 330, 370, 410];
+  hist.forEach(function(l) {
+    var min = Math.min.apply(null, l[1]), max = Math.max.apply(null, l[1]);
+    var y = l[1].map(function(v) { return l[0] + 21 - (v - min) / (max - min) * 10; });
+    g.strokeStyle = '#222'; g.lineWidth = 0.7; g.beginPath(); xs.forEach(function(x, i) { g.lineTo(x, y[i]); }); g.stroke();
+    xs.forEach(function(x, i) { g.beginPath(); g.arc(x, y[i], 2.6, 0, 7); g.fillStyle = '#000'; g.fill(); t(l[1][i].toFixed(1).replace('.', ','), x, y[i] - 8.3, 12, 'center'); });
+  });
+  datas.forEach(function(d, i) { t(d, xs[i], 853.8, 7, 'center'); });
+  return new File([await new Promise(function(ok) { c.toBlob(ok, 'image/jpeg', 0.9); })], 'folha.jpg', { type: 'image/jpeg' });
+}
+
 // =============================================
 //  FRAMEWORK DE TESTES MINIMALISTA
 // =============================================
@@ -862,6 +891,57 @@ const suites = [
           const texto = JSON.stringify(W._coletarDadosApp());
           antes ? W.localStorage.setItem('marceloNuvem', antes) : W.localStorage.removeItem('marceloNuvem');
           assert(!texto.includes('ghp_segredo'), 'Token vazou no backup');
+        }
+      },
+    ]
+  },
+
+  // ── 9d. Bioimpedância ──
+  { group: '🧬 Exame de bioimpedância',
+    tests: [
+      { name: 'leitor — lê a folha InBody270S fictícia, com o histórico',
+        run: async () => {
+          const r = await W._bioLerImagem(await folhaFicticia(1240), () => {});
+          assertEqual(r.data, '2026-06-15');
+          const esperado = { agua: 47.3, proteina: 12.8, minerais: 4.37, massaGordura: 15.5, peso: 80, pontuacao: 83, angulo: 6.2, rcq: 0.86,
+            visceral: 7, massaLivre: 64.5, tmb: 1763, magraBE: 3.52, magraBD: 3.47, magraTronco: 27.6, magraPE: 9.68, magraPD: 9.74, musculo: 36, gordura: 19.4, imc: 24.7 };
+          Object.keys(esperado).forEach(k => assertEqual(r.valores[k], esperado[k], k));
+          assertEqual(r.hist.length, 7);
+          // O que sair diferente precisa estar marcado para conferência
+          const h = r.hist[0], certo = { date: '2025-01-10', peso: 88.4, musculo: 33.1, gordura: 27.3 };
+          Object.keys(certo).forEach(k => assert(h[k] === certo[k] || !h[k] || h.duvidas[k], k + ': ' + h[k]));
+        }
+      },
+      { name: 'leitor — recusa imagem que não é a folha do exame',
+        run: async () => {
+          const c = document.createElement('canvas'); c.width = c.height = 300;
+          const blob = await new Promise(ok => c.toBlob(ok));
+          let erro = null;
+          try { await W._bioLerImagem(blob, () => {}); } catch (e) { erro = e; }
+          assert(erro && erro.bio, 'Deveria recusar');
+        }
+      },
+      { name: 'conferência — aponta valores que não fecham e datas impossíveis',
+        run: () => {
+          assertEqual(Object.keys(W._bioDuvidas({ peso: 80, massaGordura: 15.5, gordura: 19.4, massaLivre: 64.5 })).length, 0);
+          assert(W._bioDuvidas({ peso: 80, massaGordura: 15.5, gordura: 14.9 }).gordura);
+          assertEqual(W._bioData('31.02.2026. 08:00'), null);
+          assertEqual(W._bioData('15.06.26.'), '2026-06-15');
+          assertEqual(W._bioDataDoNome('123_20260615094100_InBody270S.jpg'), '2026-06-15');
+        }
+      },
+      { name: 'salvar — guarda o exame sem mudar as medidas que já existiam',
+        run: () => {
+          const antes = W.localStorage.getItem('marceloMedidas');
+          W.localStorage.setItem('marceloMedidas', JSON.stringify([{ date: '2026-01-10', peso: 90, cintura: 95 }]));
+          W.verMedidas();
+          W._bioConferir({ data: '2026-06-15', valores: { peso: 80, musculo: 36 }, duvidas: {},
+            hist: [{ date: '2026-01-10', peso: 88.4, musculo: 33.1, gordura: 27.3, duvidas: {} }, { date: null, peso: 85, duvidas: {} }] }, '');
+          W.salvarBioimpedancia();
+          const salvo = W.localStorage.getItem('marceloMedidas');
+          W.document.getElementById('modal-medidas').remove();
+          antes ? W.localStorage.setItem('marceloMedidas', antes) : W.localStorage.removeItem('marceloMedidas');
+          assertEqual(salvo, JSON.stringify([{ date: '2026-01-10', peso: 90, cintura: 95, musculo: 33.1, gordura: 27.3 }, { date: '2026-06-15', peso: 80, musculo: 36 }]));
         }
       },
     ]

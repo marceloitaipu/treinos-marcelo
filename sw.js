@@ -1,6 +1,6 @@
 // Aumente a versão ao publicar mudanças nos arquivos abaixo.
 const CACHE_PREFIX = 'tm-';
-const CACHE_NAME   = CACHE_PREFIX + 'v11.0.0';
+const CACHE_NAME   = CACHE_PREFIX + 'v11.1.0';
 const TEMPO_LIMITE_REDE_MS = 3000;
 
 // Caminhos relativos: funciona na raiz (Firebase) e em subpasta (GitHub Pages).
@@ -30,6 +30,7 @@ const ARQUIVOS = [
     'js/dashboard.js',
     'js/analise.js',
     'js/medidas.js',
+    'js/bioimpedancia.js', // js/ocr fica de fora: só é baixado (e guardado) no primeiro exame
     'js/backup.js',
     'js/nuvem.js',
     'js/pwa.js',
