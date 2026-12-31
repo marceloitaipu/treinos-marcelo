@@ -7,7 +7,8 @@
       "**/node_modules/**",
       "tests.html",
       "treinos-marcelo-v3.5.1-backup-2026-05-05.json",
-      "marcelo-7-tipos-final.html",
+      "DEPLOY-FINAL/**",
+      "docs/**",
       "*.bat",
       "*.md",
       "*.jpg"

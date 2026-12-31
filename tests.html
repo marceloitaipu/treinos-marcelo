@@ -114,7 +114,7 @@
 
 <!-- App carregado aqui (invisível) -->
 <div id="iframe-host">
-  <iframe id="app-frame" src="marcelo-7-tipos-final.html" sandbox="allow-scripts allow-same-origin"></iframe>
+  <iframe id="app-frame" src="index.html" sandbox="allow-scripts allow-same-origin"></iframe>
 </div>
 
 <script>
@@ -142,6 +142,18 @@ function assertContains(str, sub, msg) {
 function assertThrows(fn, msg) {
   try { fn(); throw new Error('Nenhuma exceção lançada'); }
   catch(e) { if (e.message === 'Nenhuma exceção lançada') throw new Error(msg || e.message); }
+}
+
+/** Abre o treino 0/0 sem dados anteriores e limpa tudo ao terminar. */
+function comTreinoAberto(fn) {
+  const limpar = () => {
+    W.fecharModal();
+    Object.keys(W.localStorage).filter(k => /^(sets_|marceloHistorico)/.test(k)).forEach(k => W.localStorage.removeItem(k));
+  };
+  limpar();
+  W.selecionarTipo(0);
+  W.iniciarTreino(0);
+  try { fn(W.obterIds(0, 0)); } finally { limpar(); }
 }
 
 // =============================================
@@ -392,97 +404,79 @@ const suites = [
     ]
   },
 
-  // ── 6. Peso / Séries / Conclusão ───────────
-  { group: '⚖️ Peso, Séries e Conclusão',
+  // ── 6. Séries / Conclusão ──────────────────
+  { group: '⚖️ Séries e Conclusão',
     tests: [
-      { name: 'salvarPeso() — peso positivo é salvo',
+      { name: 'onSetChange() — salva peso e reps, rejeita negativo e texto',
+        run: () => comTreinoAberto(ids => {
+          W.onSetChange(0, 0, 0, 0, 'weight', '80');
+          W.onSetChange(0, 0, 0, 0, 'reps', '10');
+          let s = W.loadSets(ids.tipoId, ids.treinoId, 0)[0];
+          assertEqual(s.weight, 80); assertEqual(s.reps, 10);
+          W.onSetChange(0, 0, 0, 0, 'weight', '-5');
+          W.onSetChange(0, 0, 0, 0, 'reps', 'abc');
+          s = W.loadSets(ids.tipoId, ids.treinoId, 0)[0];
+          assertEqual(s.weight, 0); assertEqual(s.reps, 0);
+        })
+      },
+      { name: 'Finalizar — desmarca séries, mantém carga e permite copiar o último treino',
+        run: () => comTreinoAberto(ids => {
+          W.onSetChange(0, 0, 0, 0, 'weight', '80');
+          W.onSetChange(0, 0, 0, 0, 'reps', '10');
+          W.toggleSerieConcluida(0, 0, 0, 0);
+          W.fecharTreinoModal(0, 0);
+          const s = W.loadSets(ids.tipoId, ids.treinoId, 0)[0];
+          assertEqual(s.completed, false, 'série continuou marcada');
+          assertEqual(s.weight, 80, 'carga perdida');
+          const t = G('todosTipos[0].treinos[0]');
+          const ult = W.getLastSetsForExercise(t.exercicios[0], t.nome);
+          assert(ult && ult[0].weight === 80 && ult[0].reps === 10, 'último treino não encontrado');
+          assertEqual(W.carregarHistoricoCompleto().length, 1, 'histórico duplicado');
+          W.excluirRegistroV2(W.carregarHistoricoV2()[0].id);
+          assertEqual(W.carregarHistoricoCompleto().length, 0, 'cópia legada reapareceu');
+        })
+      },
+      { name: 'Remover exercício — cargas acompanham os exercícios certos',
+        run: () => comTreinoAberto(ids => {
+          const orig = JSON.stringify(G('todosTipos[0].treinos[0]'));
+          W.onSetChange(0, 0, 0, 0, 'weight', '11');
+          W.onSetChange(0, 0, 1, 0, 'weight', '22');
+          W.fecharModal();
+          W.editarTreino(0);
+          W.removerExercicio(W.document.querySelector('.exercicio-edit'));
+          W.salvarEdicaoTreino(0);
+          assertEqual(W.loadSets(ids.tipoId, ids.treinoId, 0)[0].weight, 22);
+          W.eval(`todosTipos[0].treinos[0] = ${orig}`);
+          W.salvarTodosOsTreinos();
+        })
+      },
+      { name: 'Deletar tipo — não volta ao recarregar',
         run: () => {
-          // Cria input fake
-          let inp = W.document.getElementById('pesoInput_0');
-          if (!inp) { inp = W.document.createElement('input'); inp.id='pesoInput_0'; W.document.body.appendChild(inp); }
-          W.salvarPeso(0, 0, 0, '80');
-          assertEqual(W.localStorage.getItem('peso_0_0_0'), '80');
+          const orig = JSON.stringify(G('todosTipos'));
+          const n = G('todosTipos').length;
+          W.eval('todosTipos.splice(1, 1)');
+          W.salvarTodosOsTreinos();
+          W.eval(`todosTipos.splice(0, todosTipos.length, ...${orig})`); // simula os padrões do boot
+          W.carregarTreinosSalvos();
+          assertEqual(G('todosTipos').length, n - 1);
+          W.eval(`todosTipos.splice(0, todosTipos.length, ...${orig})`);
+          W.salvarTodosOsTreinos();
         }
       },
-      { name: 'salvarPeso() — peso negativo é rejeitado',
+      { name: 'dataLocalISO() — treino às 23h fica no mesmo dia',
+        run: () => assertEqual(W.dataLocalISO(new Date(2026, 4, 6, 23, 30)), '2026-05-06') },
+      { name: '_evISOWeek() — virada do ano fica na mesma semana',
         run: () => {
-          W.localStorage.removeItem('peso_0_0_1');
-          let inp = W.document.getElementById('pesoInput_1');
-          if (!inp) { inp = W.document.createElement('input'); inp.id='pesoInput_1'; W.document.body.appendChild(inp); }
-          W.salvarPeso(0, 0, 1, '-5');
-          assert(W.localStorage.getItem('peso_0_0_1') === null, 'Peso negativo foi salvo (bug!)');
+          assertEqual(W._evISOWeek('2026-12-31'), '2026-S53');
+          assertEqual(W._evISOWeek('2027-01-01'), '2026-S53');
+          assertEqual(W._evISOWeek('2027-01-04'), '2027-S01');
         }
       },
-      { name: 'salvarPeso() — texto inválido é rejeitado',
+      { name: 'Histórico v3.x — nome, tipo e data são lidos',
         run: () => {
-          W.localStorage.removeItem('peso_0_0_2');
-          let inp = W.document.getElementById('pesoInput_2');
-          if (!inp) { inp = W.document.createElement('input'); inp.id='pesoInput_2'; W.document.body.appendChild(inp); }
-          W.salvarPeso(0, 0, 2, 'abc');
-          assert(W.localStorage.getItem('peso_0_0_2') === null, 'Texto salvo como peso (bug!)');
-        }
-      },
-      { name: 'salvarPeso() — zero é aceito (peso corporal)',
-        run: () => {
-          let inp = W.document.getElementById('pesoInput_3');
-          if (!inp) { inp = W.document.createElement('input'); inp.id='pesoInput_3'; W.document.body.appendChild(inp); }
-          W.salvarPeso(0, 0, 3, '0');
-          assertEqual(W.localStorage.getItem('peso_0_0_3'), '0');
-        }
-      },
-      { name: 'ajustarSeries() — incrementa série e salva no localStorage',
-        run: () => {
-          W.localStorage.removeItem('series_0_0_0');
-          // Cria elementos DOM necessários
-          let cnt = W.document.getElementById('serieCount_0');
-          if (!cnt) { cnt = W.document.createElement('span'); cnt.id='serieCount_0'; W.document.body.appendChild(cnt); }
-          let info = W.document.getElementById('seriesInfo_0');
-          if (!info) { info = W.document.createElement('span'); info.id='seriesInfo_0'; W.document.body.appendChild(info); }
-          W.pararTimer(); // garante timer limpo
-          W.ajustarSeries(0, 0, 0, 1);
-          assertEqual(W.localStorage.getItem('series_0_0_0'), '1');
-          W.pararTimer();
-        }
-      },
-      { name: 'ajustarSeries() — não vai abaixo de 0',
-        run: () => {
-          W.localStorage.removeItem('series_0_0_0');
-          let cnt = W.document.getElementById('serieCount_0');
-          if (!cnt) { cnt = W.document.createElement('span'); cnt.id='serieCount_0'; W.document.body.appendChild(cnt); }
-          let info = W.document.getElementById('seriesInfo_0');
-          if (!info) { info = W.document.createElement('span'); info.id='seriesInfo_0'; W.document.body.appendChild(info); }
-          W.ajustarSeries(0, 0, 0, -5);
-          assertEqual(W.localStorage.getItem('series_0_0_0'), '0', 'Série negativa!');
-          W.pararTimer();
-        }
-      },
-      { name: 'toggleConcluido() — marca como concluído',
-        run: () => {
-          W.localStorage.removeItem('concluido_0_0_0');
-          const item = W.document.createElement('div');
-          item.className = 'exercicio-item';
-          const btn = W.document.createElement('button');
-          item.appendChild(btn);
-          W.document.body.appendChild(item);
-          W.toggleConcluido(0, 0, 0, btn);
-          assert(item.classList.contains('concluido'), 'Item não marcado como concluído');
-          assertEqual(W.localStorage.getItem('concluido_0_0_0'), 'true');
-          item.remove();
-        }
-      },
-      { name: 'toggleConcluido() — desmarca quando já concluído',
-        run: () => {
-          const item = W.document.createElement('div');
-          item.className = 'exercicio-item concluido';
-          const btn = W.document.createElement('button');
-          btn.className = 'concluido';
-          item.appendChild(btn);
-          W.document.body.appendChild(item);
-          W.localStorage.setItem('concluido_0_0_5', 'true');
-          W.toggleConcluido(0, 0, 5, btn);
-          assert(!item.classList.contains('concluido'), 'Item não desmarcado');
-          assert(W.localStorage.getItem('concluido_0_0_5') === null, 'Chave não removida');
-          item.remove();
+          const h = W._v1Normalizar({ data: '2026-04-30T15:00:00.000Z', tipoNome: 'T', treinoNome: 'N', exercicios: [{ nome: 'E' }] });
+          assertEqual(h.workoutName, 'N'); assertEqual(h.workoutTypeName, 'T');
+          assertEqual(h.date, '2026-04-30'); assertEqual(h.exercicios[0], 'E');
         }
       },
     ]
@@ -588,7 +582,7 @@ const suites = [
       { name: 'registrarHistorico() — adiciona entrada ao histórico',
         run: () => {
           W.localStorage.removeItem('marceloHistorico');
-          W.registrarHistorico('Treino A Teste', ['Ex1', 'Ex2']);
+          W.registrarHistorico(0, 0, 'Treino A Teste', ['Ex1', 'Ex2']);
           const hist = JSON.parse(W.localStorage.getItem('marceloHistorico'));
           assertEqual(hist.length, 1);
           assertEqual(hist[0].nome, 'Treino A Teste');
@@ -597,7 +591,7 @@ const suites = [
       { name: 'registrarHistorico() — não ultrapassa 50 entradas',
         run: () => {
           W.localStorage.removeItem('marceloHistorico');
-          for (let i = 0; i < 55; i++) W.registrarHistorico(`Treino ${i}`, ['Ex']);
+          for (let i = 0; i < 55; i++) W.registrarHistorico(0, 0, `Treino ${i}`, ['Ex']);
           const hist = JSON.parse(W.localStorage.getItem('marceloHistorico'));
           assert(hist.length <= 50, `Histórico tem ${hist.length} entradas (limite 50)`);
         }
@@ -808,6 +802,16 @@ function buildUI() {
 }
 
 async function runAll() {
+  // Os testes usam o mesmo localStorage do app: guarda e devolve os dados reais
+  const dadosReais = Object.entries(localStorage);
+  try { await rodarTestes(); }
+  finally {
+    localStorage.clear();
+    dadosReais.forEach(([k, v]) => localStorage.setItem(k, v));
+  }
+}
+
+async function rodarTestes() {
   const btn = document.getElementById('run-btn');
   btn.disabled = true;
   btn.textContent = '⏳ Rodando…';

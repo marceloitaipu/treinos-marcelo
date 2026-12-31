@@ -29,7 +29,7 @@ function _dashSemana() {
     var dom = new Date(seg);
     dom.setDate(seg.getDate() + 6);
     dom.setHours(23, 59, 59, 999);
-    return { inicioISO: seg.toISOString().slice(0, 10), fimISO: dom.toISOString().slice(0, 10) };
+    return { inicioISO: dataLocalISO(seg), fimISO: dataLocalISO(dom) };
 }
 
 function _dashResumoSemana(hist) {
@@ -74,7 +74,11 @@ function _dashProximoTreino() {
 
     todosTipos.forEach(function(tipo, ti) {
         tipo.treinos.forEach(function(treino, tni) {
-            if (!encontrou && treino.nome === ultimo.workoutName && tipo.nome === ultimo.workoutTypeName) {
+            // Compara por id (sobrevive a renomear); registros antigos só têm o nome
+            var mesmo = ultimo.treinoId
+                ? treino.id === ultimo.treinoId && tipo.id === ultimo.tipoId
+                : treino.nome === ultimo.workoutName && tipo.nome === ultimo.workoutTypeName;
+            if (!encontrou && mesmo) {
                 tipoIdx   = ti;
                 treinoIdx = (tni + 1) % tipo.treinos.length;
                 encontrou = true;
@@ -99,7 +103,7 @@ function _dashMensagem(hist) {
     if (!hist.length) return { tipo: 'neutro', texto: '👋 Bem-vindo! Comece seu primeiro treino e registre sua evolução.' };
 
     var ultimo   = hist[0];
-    var hoje     = new Date().toISOString().slice(0, 10);
+    var hoje     = dataLocalISO();
     var diffDias = Math.round((new Date(hoje) - new Date(ultimo.date || hoje)) / 86400000);
 
     if (diffDias === 0) return { tipo: 'ok',    texto: '✅ Treino de hoje registrado. Ótimo trabalho!' };
@@ -245,7 +249,6 @@ function _dashCardUltimo(h) {
     var vol    = histFormatVolume(h.totalVolume);
     var data   = histFormatDateBR(h.date);
     var hora   = histFormatTime(h.startedAt);
-    var idSafe = esc(h.id || '');
 
     return (
         '<div class="dash-card dash-card--ultimo">' +
@@ -256,7 +259,7 @@ function _dashCardUltimo(h) {
                 '<span class="dash-badge dash-badge--dur">⏱ ' + esc(durStr) + '</span>' +
                 '<span class="dash-badge dash-badge--vol">🏋 ' + esc(vol) + '</span>' +
             '</div>' +
-            '<button class="dash-btn-sec" onclick="verDetalhesTreino(\'' + idSafe + '\')">' +
+            '<button class="dash-btn-sec" onclick="verDetalhesTreino(' + jsArg(h.id) + ')">' +
                 '📊 Ver detalhes' +
             '</button>' +
         '</div>'

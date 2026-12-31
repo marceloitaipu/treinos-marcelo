@@ -13,6 +13,7 @@ function exportarBackup() {
         treinos: todosTipos,
         historico:   JSON.parse(localStorage.getItem('marceloHistorico')  || '[]'),
         historicoV2: JSON.parse(localStorage.getItem(HIST_V2_KEY)         || '[]'),
+        copiaAntesV4: localStorage.getItem(CHAVE_COPIA) || undefined,
         pesos: {}
     };
     // Exportar pesos legados e séries (novo formato)
@@ -30,12 +31,26 @@ function exportarBackup() {
     a.href     = url;
     a.download = `treinos-backup-${dataStr}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     mostrarNotificacao('💾 Backup exportado com sucesso!');
 }
 
 function importarBackup() {
     document.getElementById('inputImportacao').click();
+}
+
+/** Formato { app, version: '4.0', data: { workoutTypes, history, ... } } → formato deste app. */
+function converterBackupV4(dados) {
+    const d = dados && dados.data;
+    if (!d || !Array.isArray(d.workoutTypes)) return dados;
+    return {
+        versao:      dados.version,
+        data:        dados.exportedAt,
+        treinos:     d.workoutTypes,
+        historico:   Array.isArray(d.history)   ? d.history   : [],
+        historicoV2: Array.isArray(d.historyV2) ? d.historyV2 : [],
+        pesos:       d.sets || {}
+    };
 }
 
 function processarImportacao(event) {
@@ -45,7 +60,7 @@ function processarImportacao(event) {
     const reader = new FileReader();
     reader.onload = function (e) {
         try {
-            const dados = JSON.parse(e.target.result);
+            const dados = converterBackupV4(JSON.parse(e.target.result));
 
             // Suporta três formatos:
             // 1) Novo: { versao, treinos: [...], historico, pesos }
@@ -69,7 +84,7 @@ function processarImportacao(event) {
                 if (!pesosImport && dados.localStorage) {
                     pesosImport = {};
                     Object.entries(dados.localStorage).forEach(([k, v]) => {
-                        if (k.startsWith('peso_') || k.startsWith('concluido_') || k.startsWith('series_')) {
+                        if (/^(peso_|series_|reps_|concluido_|serie_concluida_)/.test(k)) {
                             pesosImport[k] = v;
                         }
                     });
@@ -116,10 +131,8 @@ function processarImportacao(event) {
 
             // Restaurar treinos
             todosTipos.length = 0;
-            listaTreinos.forEach((tipo, i) => {
-                if (!tipo || !tipo.treinos) return;
-                todosTipos[i] = tipo;
-            });
+            validos.forEach(tipo => todosTipos.push(tipo));
+            tipoAtualIndex = 0; // o backup pode ter menos tipos que a lista atual
             salvarTodosOsTreinos();
 
             // Restaurar histórico V1 legado
@@ -142,8 +155,11 @@ function processarImportacao(event) {
 
             // Re-executa migração para tratar chaves legadas do backup
             localStorage.removeItem('marceloChavesMigradas');
+            importarSeriesV3(todosTipos);
             migrarChavesLegadas();
+            salvarTodosOsTreinos();
             carregarTreinos();
+            renderDashboard();
             mostrarNotificacao('📂 Backup restaurado com sucesso! (' + validos.length + ' tipos)');
         } catch (err) {
             mostrarNotificacao('❌ Erro ao ler arquivo de backup!', 'error');
@@ -152,8 +168,3 @@ function processarImportacao(event) {
     };
     reader.readAsText(file);
 }
-
-// =============================================
-//  NOVO TIPO DE TREINO
-// =============================================
-function novoTipoTreino() {

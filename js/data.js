@@ -257,6 +257,10 @@ function normalizarExercicios(lista) {
         if (!tipo || !Array.isArray(tipo.treinos)) return tipo;
         tipo.treinos = tipo.treinos.map(function(t) {
             if (!Array.isArray(t.exercicios)) return t;
+            // v3.x guardava { nome, series, reps, peso }: separa para importarSeriesV3()
+            if (t.exercicios.some(function(ex) { return ex && typeof ex === 'object'; })) {
+                t._metas = t.exercicios.map(function(ex) { return ex && typeof ex === 'object' ? ex : null; });
+            }
             t.exercicios = t.exercicios.map(function(ex) {
                 return (typeof ex === 'object' && ex !== null && ex.nome) ? ex.nome : String(ex);
             });

@@ -6,19 +6,11 @@
 // =============================================
 
 // --- Estado do timer ---
-        localStorage.removeItem(entry.key);
-    });
-    localStorage.setItem('marceloChavesMigradas', 'v2');
-    console.log('✅ Migração de chaves concluída');
-}
-
-// =============================================
-//  TIMER DE DESCANSO
-// =============================================
 let timerInterval = null;
 let timerTotal    = 60;
 let timerAtual    = 60;
 let timerRodando  = false;
+let timerFimEm    = 0;      // instante (ms) em que o descanso termina
 
 function criarTimerHTML(descansoSugerido) {
     const seg = descansoSugerido || 60;
@@ -39,6 +31,11 @@ function criarTimerHTML(descansoSugerido) {
     </div>`;
 }
 
+function tempoDescansoSalvo() {
+    const seg = parseInt(localStorage.getItem('tempoDescanso'));
+    return seg >= 5 && seg <= 600 ? seg : 60;
+}
+
 function definirTimer() {
     const input = document.getElementById('timerInputSeg');
     const val   = parseInt(input.value);
@@ -47,6 +44,7 @@ function definirTimer() {
         return;
     }
     pararTimer();
+    localStorage.setItem('tempoDescanso', val);
     timerTotal  = val;
     timerAtual  = val;
     atualizarDisplayTimer();
@@ -62,19 +60,29 @@ function toggleTimer() {
 
 function iniciarTimer() {
     if (timerAtual <= 0) resetarTimer();
+    clearInterval(timerInterval);
     timerRodando = true;
+    timerFimEm   = Date.now() + timerAtual * 1000;
     const btn = document.getElementById('timerBtnPlay');
     if (btn) { btn.textContent = '⏸️ Pausar'; btn.className = 'timer-btn pause'; }
 
-    timerInterval = setInterval(() => {
-        timerAtual--;
-        atualizarDisplayTimer();
-        if (timerAtual <= 0) {
-            pararTimer();
-            timerConcluido();
-        }
-    }, 1000);
+    timerInterval = setInterval(tickTimer, 1000);
 }
+
+// Calcula pelo relógio: o navegador congela o setInterval com a tela apagada
+function tickTimer() {
+    if (!timerRodando) return;
+    timerAtual = Math.max(0, Math.round((timerFimEm - Date.now()) / 1000));
+    atualizarDisplayTimer();
+    if (timerAtual <= 0) {
+        pararTimer();
+        timerConcluido();
+    }
+}
+
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) tickTimer();
+});
 
 function pararTimer() {
     timerRodando = false;
@@ -131,6 +139,7 @@ function tocarSomTimer() {
             osc.start(ctx.currentTime + start);
             osc.stop(ctx.currentTime + start + dur + 0.05);
         });
+        setTimeout(() => ctx.close(), 1500); // libera o áudio (há limite de contextos)
     } catch (e) { /* Web Audio não suportado */ }
 }
 

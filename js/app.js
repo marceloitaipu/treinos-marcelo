@@ -7,8 +7,10 @@
 
 document.addEventListener('DOMContentLoaded', function () {
     console.log('💪 Inicializando Treinos Marcelo com 7 tipos...');
+    guardarCopiaOriginal();     // cópia intacta dos dados antes de converter
     carregarTreinosSalvos();
     garantirIds(todosTipos);    // garante IDs em todos os tipos/treinos
+    importarSeriesV3(todosTipos); // séries, reps e pesos da v3.x
     migrarChavesLegadas();      // migra chaves legadas de índice para ID
     salvarTodosOsTreinos();     // persiste os IDs recém-atribuídos
     carregarTreinos();
@@ -27,8 +29,9 @@ document.addEventListener('DOMContentLoaded', function () {
     console.log('✅ App carregado!');
 });
 
-function carregarTreinosSalvos() {
-
+// =============================================
+//  NOVO TIPO DE TREINO
+// =============================================
 function novoTipoTreino() {
     const modal = document.createElement('div');
     modal.className = 'modal-overlay';
@@ -86,6 +89,7 @@ function criarNovoTipo() {
     carregarTreinos();
     // Selecionar o novo tipo automaticamente
     selecionarTipo(todosTipos.length - 1);
+    renderDashboard();
     mostrarNotificacao(`✅ Tipo "${nome}" criado! Edite os treinos conforme desejar.`);
 }
 
@@ -103,9 +107,7 @@ function deletarTipoAtual() {
     // Remove chaves de progresso de todos os treinos do tipo
     tipo.treinos.forEach(function(treino) {
         treino.exercicios.forEach(function(_, i) {
-            localStorage.removeItem(`peso_${tipo.id}_${treino.id}_${i}`);
-            localStorage.removeItem(`series_${tipo.id}_${treino.id}_${i}`);
-            localStorage.removeItem(`concluido_${tipo.id}_${treino.id}_${i}`);
+            clearSets(tipo.id, treino.id, i);
         });
     });
 
@@ -114,6 +116,7 @@ function deletarTipoAtual() {
     tipoAtualIndex = Math.max(0, tipoAtualIndex - 1);
     salvarTodosOsTreinos();
     carregarTreinos();
+    renderDashboard();
     mostrarNotificacao(`🗑️ Tipo "${nomeApagado}" deletado!`, 'warning');
 }
 
@@ -166,7 +169,7 @@ function novoTreinoNoTipo() {
     conteudo.innerHTML = `
         <div class="modal-header">
             <h2>📋 Novo Treino</h2>
-            <p>Adicionar treino ao tipo: <strong style="color:var(--p4)">${esc(tipo.nome)}</strong></p>
+            <p>Adicionar treino ao tipo: <strong style="color:var(--primary)">${esc(tipo.nome)}</strong></p>
         </div>
         <div class="form-group">
             <label for="novoTreino-nome">Nome do Treino:</label>
@@ -232,26 +235,6 @@ function salvarNovoTreino(letra, classe) {
     salvarTodosOsTreinos();
     fecharModal();
     carregarTreinosTipo(tipoAtualIndex);
+    renderDashboard();
     mostrarNotificacao(`✅ Treino "${novoNome}" criado!`);
 }
-
-// =============================================
-//  NOTIFICAÇÕES
-// =============================================
-function mostrarNotificacao(mensagem, tipo = 'success') {
-    // Remove notificação existente para não acumular
-    const existente = document.querySelector('.notification');
-    if (existente) existente.remove();
-
-    const notif = document.createElement('div');
-    notif.className = `notification ${tipo}`;
-    notif.textContent = mensagem;
-    document.body.appendChild(notif);
-
-    setTimeout(() => {
-        if (document.body.contains(notif)) notif.remove();
-    }, 3000);
-}
-
-console.log('💪 Treinos Marcelo v2.0 carregado!');
-    </script>
