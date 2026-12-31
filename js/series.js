@@ -145,17 +145,10 @@ function renderExercicioComSeries(exercicio, exercicioIdx, tipoIndex, treinoInde
     var _ids  = obterIds(tipoIndex, treinoIndex);
     var nomeEx = exNome(exercicio); // suporta string ou objeto de biblioteca
 
-    // Inicializa sets com defaultSets da biblioteca se ainda sem dados salvos
-    var sets = loadSets(_ids.tipoId, _ids.treinoId, exercicioIdx);
-    if (sets.length === 1 && !sets[0].completed && !sets[0].weight && !sets[0].reps) {
-        var defSets = (typeof exercicio === 'object' && exercicio && exercicio.defaultSets > 1)
-            ? exercicio.defaultSets : 0;
-        if (defSets > 1) {
-            sets = [];
-            for (var _si = 0; _si < defSets; _si++) sets.push({ weight: 0, reps: 0, completed: false });
-            saveSets(_ids.tipoId, _ids.treinoId, exercicioIdx, sets);
-        }
-    }
+    // Meta do usuário ou padrão da biblioteca: séries e reps já prontas
+    var cfg  = configExercicio(_ids.treinoId, exercicio);
+    var sets = prepararSeries(loadSets(_ids.tipoId, _ids.treinoId, exercicioIdx), cfg);
+    saveSets(_ids.tipoId, _ids.treinoId, exercicioIdx, sets);
 
     // Aplicar peso pré-preenchido (carga sugerida aceita pelo usuário)
     if (typeof progGetPrefill === 'function') {
@@ -237,11 +230,12 @@ function renderExercicioComSeries(exercicio, exercicioIdx, tipoIndex, treinoInde
     headerDiv.appendChild(btnConcluir);
     wrapper.appendChild(headerDiv);
 
-    // Nota de execução (apenas exercícios da biblioteca)
-    if (typeof exercicio === 'object' && exercicio !== null && exercicio.notes) {
+    wrapper.appendChild(criarLinhaConfigExercicio(exercicio, exercicioIdx, tipoIndex, treinoIndex));
+
+    if (cfg.nota) {
         var notesDiv = document.createElement('div');
         notesDiv.className = 'ex-notes-session';
-        notesDiv.textContent = exercicio.notes;
+        notesDiv.textContent = cfg.nota;
         wrapper.appendChild(notesDiv);
     }
 
@@ -295,6 +289,14 @@ function renderExercicioComSeries(exercicio, exercicioIdx, tipoIndex, treinoInde
     return wrapper;
 }
 
+function _exercicioNaSessao(tipoIndex, treinoIndex, exercicioIdx) {
+    return exercicioDaSessao(todosTipos[tipoIndex].treinos[treinoIndex].exercicios[exercicioIdx], exercicioIdx);
+}
+
+function _configNaSessao(tipoIndex, treinoIndex, exercicioIdx) {
+    return configExercicio(obterIds(tipoIndex, treinoIndex).treinoId, _exercicioNaSessao(tipoIndex, treinoIndex, exercicioIdx));
+}
+
 function createSetRow(tipoIndex, treinoIndex, exercicioIdx, setIdx, set) {
     var row = document.createElement('div');
     row.className = 'set-row' + (set.completed ? ' set-completed' : '');
@@ -340,7 +342,7 @@ function createSetRow(tipoIndex, treinoIndex, exercicioIdx, setIdx, set) {
     rInput.type = 'number';
     rInput.className = 'set-input set-reps';
     rInput.id = 'setR_' + exercicioIdx + '_' + setIdx;
-    rInput.placeholder = 'reps';
+    rInput.placeholder = _configNaSessao(tipoIndex, treinoIndex, exercicioIdx).reps || 'reps';
     rInput.min = '0';
     rInput.step = '1';
     if (set.reps > 0) rInput.value = set.reps;
@@ -404,6 +406,9 @@ function onSetChange(tipoIndex, treinoIndex, exercicioIdx, setIdx, field, value)
     var volEl = document.getElementById('setVol_' + exercicioIdx + '_' + setIdx);
     if (volEl) volEl.textContent = formatSetVol(sets[setIdx]);
     atualizarResumoExercicio(exercicioIdx, sets);
+    if (sets[setIdx].completed) {
+        verificarRecorde(exNome(_exercicioNaSessao(tipoIndex, treinoIndex, exercicioIdx)), sets[setIdx].weight, exercicioIdx);
+    }
 }
 
 function toggleSerieConcluida(tipoIndex, treinoIndex, exercicioIdx, setIdx) {
@@ -427,9 +432,12 @@ function toggleSerieConcluida(tipoIndex, treinoIndex, exercicioIdx, setIdx) {
 
     // Auto-iniciar timer de descanso ao concluir uma série
     if (sets[setIdx].completed) {
-        resetarTimer();
-        iniciarTimer();
-        mostrarNotificacao('\u23f1\ufe0f Descanso iniciado!');
+        var descanso = _configNaSessao(tipoIndex, treinoIndex, exercicioIdx).descanso || tempoDescansoSalvo();
+        iniciarDescanso(descanso);
+        var nome = exNome(_exercicioNaSessao(tipoIndex, treinoIndex, exercicioIdx));
+        if (!verificarRecorde(nome, sets[setIdx].weight, exercicioIdx)) {
+            mostrarNotificacao('\u23f1\ufe0f Descanso: ' + formatarDescanso(descanso));
+        }
     }
 }
 
@@ -459,6 +467,8 @@ function toggleExercicioConcluido(tipoIndex, treinoIndex, exercicioIdx) {
         });
     }
     atualizarResumoExercicio(exercicioIdx, sets);
+    var maior = Math.max.apply(null, sets.map(function(s) { return s.weight || 0; }));
+    if (!jaFeito && verificarRecorde(exNome(_exercicioNaSessao(tipoIndex, treinoIndex, exercicioIdx)), maior, exercicioIdx)) return;
     mostrarNotificacao(jaFeito ? '\u21a9\ufe0f Exerc\u00edcio desmarcado' : '\u2705 Exerc\u00edcio conclui\u0301do!');
 }
 

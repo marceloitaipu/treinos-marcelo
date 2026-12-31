@@ -125,6 +125,7 @@ function _getHistoricoEx(exName) {
                 found.push({
                     date:          h.date,
                     workoutName:   h.workoutName,
+                    treinoId:      h.treinoId,
                     sets:          ex.sets || [],
                     completedSets: ex.completedSets || 0,
                     totalReps:     ex.totalReps || 0,
@@ -177,6 +178,10 @@ function analisarProgressao(exName, equipment, defaultReps) {
     var compSets = (ultima.sets || []).filter(function(s) { return s.completed; });
     if (compSets.length === 0) return base;
 
+    // A meta definida no treino vale mais que o padrão da biblioteca
+    var meta = metaExercicio(ultima.treinoId, exName);
+    if (meta) defaultReps = meta.reps;
+
     // Carga atual: maior peso nas séries concluídas
     var currentWeight = compSets.reduce(function(max, s) {
         return Math.max(max, parseFloat(s.weight) || 0);
@@ -211,14 +216,15 @@ function analisarProgressao(exName, equipment, defaultReps) {
     }
 
     var faixa = _parseFaixaReps(defaultReps);
+    var faixaTxt = !faixa ? '' : faixa.min === faixa.max ? String(faixa.min) : faixa.min + '–' + faixa.max;
 
     if (faixa) {
         // ── Análise COM faixa de reps ──────────────────────────────
         var repsVals      = compSets.map(function(s) { return parseInt(s.reps) || 0; });
-        var todasAcimaMax = repsVals.length > 0 && repsVals.every(function(r) { return r >= faixa.max; });
+        var todasAcimaMax = repsVals.length > 0 && (!meta || repsVals.length >= meta.series) && repsVals.every(function(r) { return r >= faixa.max; });
         var algumaAbaixo  = repsVals.some(function(r) { return r < faixa.min; });
 
-        if (todasAcimaMax && !quedaGrande && historico.length >= 2) {
+        if (todasAcimaMax && !quedaGrande && (meta || historico.length >= 2)) {
             // Todas as séries no topo — candidato a aumento
             var novoKg = _calcAumentoKg(equipment, currentWeight);
             if (novoKg && novoKg > currentWeight) {
@@ -252,9 +258,19 @@ function analisarProgressao(exName, equipment, defaultReps) {
             return Object.assign({}, base, {
                 action:        'manter',
                 currentWeight: currentWeight,
-                message: '➡️ Algumas séries ficaram abaixo da faixa ideal (' + faixa.min + '–' + faixa.max + ' reps). ' +
+                message: '➡️ Algumas séries ficaram abaixo da faixa ideal (' + faixaTxt + ' reps). ' +
                     'Mantenha ' + (currentWeight > 0 ? currentWeight + ' kg' : 'a mesma carga') +
                     ' e tente completar todas as séries dentro da faixa.'
+            });
+        }
+
+        // Reps na meta, mas faltaram séries
+        if (meta && repsVals.length < meta.series) {
+            return Object.assign({}, base, {
+                action:        'manter',
+                currentWeight: currentWeight,
+                message: '➡️ Você fez ' + repsVals.length + ' de ' + meta.series + ' séries da meta. ' +
+                    'Complete todas antes de subir a carga.'
             });
         }
 
@@ -262,7 +278,7 @@ function analisarProgressao(exName, equipment, defaultReps) {
         return Object.assign({}, base, {
             action:        'manter',
             currentWeight: currentWeight,
-            message: '➡️ Você está na faixa ideal (' + faixa.min + '–' + faixa.max + ' reps). ' +
+            message: '➡️ Você está na faixa ideal (' + faixaTxt + ' reps). ' +
                 'Mantenha ' + (currentWeight > 0 ? currentWeight + ' kg' : 'a mesma carga') +
                 ' no próximo treino.'
         });

@@ -46,6 +46,8 @@ function registrarHistorico(tipoIndex, treinoIndex, treinoNome, exercicios, star
     if (v1Hist.length > HIST_V2_MAX) v1Hist.pop();
     localStorage.setItem('marceloHistorico', JSON.stringify(v1Hist));
 
+    nuvemAgendar();
+
     // Atualiza o dashboard após registrar novo treino
     if (typeof renderDashboard === 'function') renderDashboard();
 }
@@ -206,6 +208,11 @@ function _histCardV2HTML(h) {
         ? '<span class="hist-badge hist-subst-badge">\ud83d\udd04 ' + substCount + ' subst.</span>'
         : '';
 
+    var recordes = (h.exercises || []).filter(function(e) { return e.record; }).length;
+    var recBadge = recordes > 0
+        ? '<span class="hist-badge hist-rec-badge">🏆 ' + recordes + ' recorde' + (recordes > 1 ? 's' : '') + '</span>'
+        : '';
+
     var metricsItems = [];
     if (exCount > 0)          metricsItems.push('<span>' + exCount + ' exerc.</span>');
     if (h.completedSets > 0)  metricsItems.push('<span>' + h.completedSets + ' s\u00e9ries</span>');
@@ -216,7 +223,7 @@ function _histCardV2HTML(h) {
             '<span class="hist-card-date">' +
                 esc(dataBR) + (timeStr ? ' \u00B7 ' + esc(timeStr) : '') +
             '</span>' +
-            '<div class="hist-card-badges">' + durBadge + typeBadge + substBadge + '</div>' +
+            '<div class="hist-card-badges">' + durBadge + typeBadge + substBadge + recBadge + '</div>' +
         '</div>' +
         '<div class="hist-card-nome">' + esc(h.workoutName) + '</div>' +
         (metricsItems.length > 0
@@ -331,6 +338,7 @@ function verDetalhesTreino(histId) {
                 (ex.substitution
                     ? '<span class="hist-det-sub-tag">\ud83d\udd04 Substituído</span>'
                     : '') +
+                (ex.record ? '<span class="hist-badge hist-rec-badge">🏆 ' + formatarKg(ex.record.weight) + '</span>' : '') +
                 (ex.totalVolume > 0
                     ? '<span class="hist-det-ex-vol">' + histFormatVolume(ex.totalVolume) + '</span>'
                     : '') +

@@ -25,7 +25,9 @@ var BACKUP_CAMPOS = {
     progressionSuggestions: 'marceloProgressaoSugestoes',
     progressionPrefill:     'marceloProgressaoPrefill',
     sessionSubstitutions:   SUBST_KEY,
-    restSeconds:            'tempoDescanso'
+    restSeconds:            'tempoDescanso',
+    exerciseConfig:         CFG_EX_KEY,
+    bodyMeasurements:       MEDIDAS_KEY
 };
 
 // ─── Coleta todos os dados do app ────────────────────────────────────────────
@@ -144,6 +146,8 @@ function abrirBackup() {
         '<div class="bkp-stat"><span class="bkp-stat-val">' + numEx    + '</span><span class="bkp-stat-lbl">Exercícios</span></div>' +
         '<div class="bkp-stat"><span class="bkp-stat-val">' + numHist  + '</span><span class="bkp-stat-lbl">Históricos</span></div>' +
         '</div>' +
+
+        nuvemSecaoHTML() +
 
         '<div class="bkp-section-title">🕐 Último Backup Exportado</div>' +
         '<div class="bkp-info-card' + (lastExport ? '' : ' bkp-info-card--empty') + '">' +
@@ -282,6 +286,9 @@ function _mostrarPreviewImportacao(normalizado) {
     });
     var nHist = _contarHistorico(d);
     var nBib  = Array.isArray(d.exerciseLibrary) ? d.exerciseLibrary.length : 0;
+    var nMed  = Array.isArray(d.bodyMeasurements) ? d.bodyMeasurements.length : 0;
+    var metas = (d.exerciseConfig && d.exerciseConfig.metas) || {};
+    var nMetas = Object.keys(metas).reduce(function(n, t) { return n + Object.keys(metas[t]).length; }, 0);
     var nSets = Object.keys(d.sets || {}).length;
     var dataStr = normalizado.exportedAt ? new Date(normalizado.exportedAt).toLocaleString('pt-BR') : 'desconhecida';
     var curTipos = Array.isArray(todosTipos) ? todosTipos.length : 0;
@@ -304,11 +311,13 @@ function _mostrarPreviewImportacao(normalizado) {
         row('💪', 'Exercícios',        nEx,    true) +
         row('📊', 'Histórico',         nHist + (curHist !== nHist ? ' (atual: ' + curHist + ')' : ''), true) +
         (nBib  ? row('📚', 'Biblioteca',   nBib  + ' exercícios', true) : '') +
+        (nMed  ? row('📏', 'Medidas',      nMed  + ' registro(s)', true) : '') +
+        (nMetas ? row('🎯', 'Metas',       nMetas + ' exercício(s)', true) : '') +
         (nSets ? row('⚖️',  'Séries/pesos', nSets + ' chaves',     true) : '') +
         '</div>' +
         '<div class="bkp-preview-aviso">🛡️ Um backup de segurança será criado automaticamente antes de qualquer alteração.</div>' +
         '<div class="bkp-mode-info">' +
-        '<div class="bkp-mode-card"><strong>🔀 Mesclar</strong><small>Adiciona tipos/treinos/exercícios novos. Mantém dados existentes.</small></div>' +
+        '<div class="bkp-mode-card"><strong>🔀 Mesclar</strong><small>Adiciona treinos, metas e registros novos. Mantém os dados existentes.</small></div>' +
         '<div class="bkp-mode-card"><strong>✅ Substituir</strong><small>Troca seus treinos e séries pelos do arquivo. Histórico, agenda e biblioteca só mudam se estiverem no arquivo.</small></div>' +
         '</div>' +
         '<div class="bkp-preview-actions">' +
@@ -354,6 +363,7 @@ function _aplicarImportacao(dados, modo) {
         salvarTodosOsTreinos();
         carregarTreinos();
         renderDashboard();
+        nuvemAposImportar(dados);
         mostrarNotificacao('✅ Backup ' + (modo === 'mesclar' ? 'mesclado' : 'restaurado') + ' com sucesso!');
         setTimeout(abrirBackup, 400);
     } catch (err) {
@@ -429,6 +439,7 @@ function _importarMesclar(dados) {
         tipoAtual.treinos.push(trImp);
         _mesclarSeries(sets, tipoImpId, origem, tipoAtual.id, trImp.id, (trImp.exercicios || []).length);
     };
+    var idLocal = {}; // id do treino no arquivo → id aqui
     d.workoutTypes.forEach(function(tipoImp) {
         var tipoImpId = tipoImp.id;
         var tipoAtual = todosTipos.find(function(t) { return chave(t) === chave(tipoImp); });
@@ -438,8 +449,10 @@ function _importarMesclar(dados) {
             todosTipos.push(tipoAtual);
         }
         treinosImp.forEach(function(trImp) {
-            if (tipoAtual.treinos.some(function(t) { return chave(t) === chave(trImp); })) return;
-            adicionarTreino(tipoAtual, tipoImpId, trImp);
+            var origem    = trImp.id;
+            var existente = tipoAtual.treinos.find(function(t) { return chave(t) === chave(trImp); });
+            if (!existente) adicionarTreino(tipoAtual, tipoImpId, trImp);
+            idLocal[origem] = (existente || trImp).id;
         });
     });
     importarSeriesV3(todosTipos);
@@ -462,6 +475,22 @@ function _importarMesclar(dados) {
     });
     v1.sort(function(a, b) { return (_v1ParseData(b.data) || 0) - (_v1ParseData(a.data) || 0); });
     localStorage.setItem('marceloHistorico', JSON.stringify(v1));
+
+    // Metas, descansos e anotações: só o que ainda não foi definido aqui
+    var cfgImp = d.exerciseConfig || {};
+    var cfg    = carregarConfigExercicios();
+    Object.keys(cfgImp.metas || {}).forEach(function(id) {
+        if (idLocal[id]) cfg.metas[idLocal[id]] = Object.assign({}, cfgImp.metas[id], cfg.metas[idLocal[id]]);
+    });
+    cfg.geral = Object.assign({}, cfgImp.geral, cfg.geral);
+    salvarConfigExercicios(cfg);
+
+    // Medidas: um registro por dia
+    var medidas = carregarMedidas();
+    (Array.isArray(d.bodyMeasurements) ? d.bodyMeasurements : []).forEach(function(m) {
+        if (m && !medidas.some(function(x) { return x.date === m.date; })) medidas.push(m);
+    });
+    salvarMedidas(medidas);
 
     // Biblioteca: mescla por id
     if (Array.isArray(d.exerciseLibrary) && d.exerciseLibrary.length) {

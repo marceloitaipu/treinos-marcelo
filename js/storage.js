@@ -147,4 +147,5 @@ function carregarTreinosSalvos() {
 
 function salvarTodosOsTreinos() {
     localStorage.setItem('marceloTreinos', JSON.stringify(todosTipos));
+    nuvemAgendar();
 }

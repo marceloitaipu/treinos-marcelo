@@ -22,6 +22,8 @@ function iniciarTreino(index) {
         if (e.target === modal) fecharModalTreinoComConfirmacao(tipoAtualIndex, index);
     });
 
+    iniciarRecordesSessao();
+
     // Timer com o último tempo de descanso escolhido
     var timerHtml = criarTimerHTML(tempoDescansoSalvo());
 
@@ -307,6 +309,10 @@ function salvarEdicaoTreino(index) {
     if (origens.length !== totalAntigo || origens.some((o, i) => o !== i)) {
         remapearSeries(idsEdicao.tipoId, idsEdicao.treinoId, totalAntigo, origens);
     }
+
+    origens.forEach((o, i) => {
+        if (o !== null) renomearConfigExercicio(idsEdicao.treinoId, exNome(todosTipos[tipoAtualIndex].treinos[index].exercicios[o]), exNome(novosExercicios[i]));
+    });
 
     todosTipos[tipoAtualIndex].treinos[index].nome       = novoNome;
     todosTipos[tipoAtualIndex].treinos[index].exercicios = novosExercicios;

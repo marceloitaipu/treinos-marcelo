@@ -788,6 +788,85 @@ const suites = [
     ]
   },
 
+  // ── 9c. Metas, recordes, menu do treino, medidas ──
+  { group: '🎯 Metas, recordes, menu do treino e medidas',
+    tests: [
+      { name: 'meta 4x12 — cria as séries e preenche as repetições sem mexer nas cargas',
+        run: () => {
+          const cfg = { temMeta: true, series: 4, reps: '12' };
+          assertEqual(JSON.stringify(W.prepararSeries([{ weight: 40, reps: 0, completed: false }], cfg)),
+            JSON.stringify(Array(4).fill({ weight: 40, reps: 12, completed: false })));
+          assertEqual(W.prepararSeries([{ weight: 40, reps: 10, completed: true }], cfg).length, 1, 'Mexeu em exercício começado');
+          assertEqual(W.prepararSeries([{ weight: 0, reps: 0, completed: false }], { temMeta: true, series: 3, reps: '8-12' })[0].reps, 0);
+        }
+      },
+      { name: 'meta — renomear exercício leva meta, descanso e anotação junto',
+        run: () => {
+          const antes = W.localStorage.getItem('marceloConfigExercicios');
+          W.salvarConfigExercicios({ metas: { t: { A: { series: 4, reps: '12' } } }, geral: { A: { descanso: 90, nota: 'furo 4' } } });
+          W.renomearConfigExercicio('t', 'A', 'B');
+          const cfg = W.configExercicio('t', 'B');
+          if (antes) W.localStorage.setItem('marceloConfigExercicios', antes); else W.localStorage.removeItem('marceloConfigExercicios');
+          assertEqual([cfg.series, cfg.reps, cfg.descanso, cfg.nota].join('|'), '4|12|90|furo 4');
+        }
+      },
+      { name: 'recordes — soma histórico novo e antigo e ignora série não feita',
+        run: () => {
+          const v1 = W.localStorage.getItem('marceloHistorico'), v2 = W.localStorage.getItem('marceloHistoricoV2');
+          W.localStorage.setItem('marceloHistorico', JSON.stringify([{ data: '10/01/2026, 10:00:00', nome: 'T', exercicios: ['Supino (reto) (3x42.5kg · 30reps)'] }]));
+          W.localStorage.setItem('marceloHistoricoV2', JSON.stringify([{ id: 'x', version: 2, date: '2026-02-01', finishedAt: '2026-02-01T12:00:00Z', workoutName: 'T', exercises: [
+            { name: 'Supino (reto)', sets: [{ weight: 40, completed: true }, { weight: 90, completed: false }] }] }]));
+          const r = W.calcularRecordes()['Supino (reto)'];
+          v1 ? W.localStorage.setItem('marceloHistorico', v1) : W.localStorage.removeItem('marceloHistorico');
+          v2 ? W.localStorage.setItem('marceloHistoricoV2', v2) : W.localStorage.removeItem('marceloHistoricoV2');
+          assertEqual(r.peso + ' ' + r.data, '42.5 2026-01-10');
+        }
+      },
+      { name: 'treino — duplicar, mover e excluir mantêm as séries de cada um',
+        run: () => {
+          W.selecionarTipo(0);
+          const antes = JSON.stringify(G('todosTipos'));
+          const tipoId = G('todosTipos[0].id'), aId = G('todosTipos[0].treinos[0].id');
+          W.saveSets(tipoId, aId, 0, [{ weight: 50, reps: 8, completed: true }]);
+          W.duplicarTreino(0);
+          const copia = G('todosTipos[0].treinos[1]');
+          assert(copia.id !== aId, 'Cópia com o mesmo id');
+          assertEqual(JSON.stringify(W.loadSets(tipoId, copia.id, 0)), '[{"weight":50,"reps":8,"completed":false}]');
+          W.moverTreino(1, -1);
+          assertEqual(G('todosTipos[0].treinos[0].id'), copia.id);
+          const conf = W.confirm; W.confirm = () => true;
+          W.excluirTreino(0);
+          W.confirm = conf;
+          assertEqual(JSON.stringify(G('todosTipos')), antes);
+          assertEqual(W.loadSets(tipoId, aId, 0)[0].weight, 50);
+          assertEqual(W.localStorage.getItem('sets_' + tipoId + '_' + copia.id + '_0'), null);
+          W.clearSets(tipoId, aId, 0);
+        }
+      },
+      { name: 'progressão — só sugere subir quando completa todas as séries da meta',
+        run: () => {
+          const cfgAntes = W.localStorage.getItem('marceloConfigExercicios'), v2 = W.localStorage.getItem('marceloHistoricoV2');
+          W.salvarConfigExercicios({ metas: { t: { X: { series: 3, reps: '12' } } }, geral: {} });
+          const reg = n => ({ version: 2, treinoId: 't', date: '2026-01-01', exercises: [{ name: 'X', sets: Array(n).fill({ weight: 20, reps: 12, completed: true }) }] });
+          const acao = n => { W.localStorage.setItem('marceloHistoricoV2', JSON.stringify([reg(n), reg(n)])); return W.analisarProgressao('X').action; };
+          const duas = acao(2), tres = acao(3);
+          cfgAntes ? W.localStorage.setItem('marceloConfigExercicios', cfgAntes) : W.localStorage.removeItem('marceloConfigExercicios');
+          v2 ? W.localStorage.setItem('marceloHistoricoV2', v2) : W.localStorage.removeItem('marceloHistoricoV2');
+          assertEqual(duas + ' ' + tres, 'manter aumentar');
+        }
+      },
+      { name: 'nuvem — a chave de acesso nunca entra no backup',
+        run: () => {
+          const antes = W.localStorage.getItem('marceloNuvem');
+          W.localStorage.setItem('marceloNuvem', JSON.stringify({ token: 'ghp_segredo', estado: 'chave' }));
+          const texto = JSON.stringify(W._coletarDadosApp());
+          antes ? W.localStorage.setItem('marceloNuvem', antes) : W.localStorage.removeItem('marceloNuvem');
+          assert(!texto.includes('ghp_segredo'), 'Token vazou no backup');
+        }
+      },
+    ]
+  },
+
   // ── 10. Novo Tipo de Treino ─────────────────
   { group: '➕ Novo Tipo de Treino',
     tests: [

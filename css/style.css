@@ -1401,7 +1401,7 @@ body {
 @media (max-width: 380px) {
     .set-row { gap: 3px; padding: 6px 5px; }
     .set-row .set-input { padding: 4px 2px; }
-    .set-row .set-vol { min-width: 0; }
+    .set-row .set-vol { display: none; } /* cobria o botão de concluir; o total aparece no resumo */
 }
 
 /* "kg" label */
@@ -2571,7 +2571,7 @@ body {
 /* ── Atalhos rápidos ── */
 .dash-atalhos {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(3, 1fr);
     gap: 8px;
     margin-top: 2px;
 }
@@ -4672,3 +4672,100 @@ body {
     .ag-res-item  { padding: 10px 4px 8px; }
     .ag-res-label { font-size: 0.6rem; letter-spacing: 0; }
 }
+
+/* ===================================================
+   METAS, RECORDES, MENU DO TREINO, MEDIDAS E NUVEM
+   =================================================== */
+.ex-config { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ex-chip, .ex-btn-config {
+    font-size: 0.74rem;
+    padding: 4px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-muted);
+}
+.ex-btn-config { cursor: pointer; color: var(--primary); background: transparent; }
+.ex-chip--recorde, .hist-rec-badge { color: #FACC15; border: 1px solid rgba(250, 204, 21, 0.4); background: rgba(250, 204, 21, 0.1); }
+
+.form-compacto { max-width: 460px; }
+.form-compacto label { display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 12px; min-width: 0; }
+.form-compacto input, .form-compacto textarea {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 5px;
+    padding: 11px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text-main);
+    font: inherit;
+    font-size: 16px; /* menor que isso, o iPhone dá zoom */
+    color-scheme: dark;
+}
+.form-linha, .form-grade { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+.form-ajuda { font-size: 0.78rem; line-height: 1.5; color: var(--text-muted); margin: 0 0 14px; }
+
+.menu-treino { max-width: 360px; }
+.menu-treino button, .nuvem-btn {
+    display: block;
+    width: 100%;
+    margin-top: 8px;
+    padding: 13px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-main);
+    font: inherit;
+    font-size: 0.92rem;
+    cursor: pointer;
+}
+.menu-treino button { text-align: left; }
+.menu-treino button:disabled { opacity: 0.35; cursor: default; }
+.menu-treino .menu-treino--excluir { color: var(--danger); }
+
+.med-chips { display: flex; gap: 6px; overflow-x: auto; margin: 18px 0 12px; padding-bottom: 4px; }
+.med-chip {
+    flex: none;
+    padding: 7px 12px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    cursor: pointer;
+}
+.med-chip.ativo { background: rgba(56, 189, 248, 0.15); border-color: var(--primary); color: var(--text-main); }
+.med-resumo { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 6px; }
+.med-resumo strong { font-size: 1.4rem; color: var(--text-main); }
+.med-resumo span { font-size: 0.8rem; color: var(--text-muted); }
+.med-svg { display: block; width: 100%; height: auto; }
+.med-svg text { fill: var(--text-muted); font-size: 10px; }
+.med-grade { stroke: rgba(148, 163, 184, 0.15); }
+.med-linha { fill: none; stroke: var(--primary); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.med-ponto { pointer-events: none; fill: var(--primary); stroke: var(--bg-modal); stroke-width: 2; }
+.med-alvo  { fill: transparent; cursor: pointer; }
+.med-lista { margin-top: 14px; }
+.med-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 0;
+    border-top: 1px solid var(--border);
+    font-size: 0.82rem;
+    line-height: 1.5;
+    color: var(--text-muted);
+}
+.med-item strong { color: var(--text-main); font-weight: 600; }
+.med-data { display: block; color: var(--text-main); }
+.recordes-tabela td:first-child, .recordes-tabela th:first-child { text-align: left; white-space: normal; }
+
+.nuvem-acoes { display: flex; gap: 8px; }
+.nuvem-btn { text-align: center; font-size: 0.82rem; padding: 11px 6px; margin: 8px 0 14px; }
+.nuvem-btn--ativar { border-color: var(--primary); color: var(--primary); }
+.nuvem-passos { margin: 0 0 16px; padding-left: 20px; font-size: 0.86rem; line-height: 1.6; color: var(--text-muted); }
+.nuvem-passos li { margin-bottom: 6px; }
+.nuvem-passos a { color: var(--primary); }
+.nuvem-passos strong { color: var(--text-main); }

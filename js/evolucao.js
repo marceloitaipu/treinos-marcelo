@@ -335,6 +335,11 @@ function _buildEvolucaoHTML(hist) {
                 : '<p class="evol-empty">Finalize alguns treinos para ver as recomendações.</p>') +
         '</section>' +
 
+        '<section class="evol-section">' +
+            '<h3 class="evol-section-title">🏆 Recordes pessoais</h3>' +
+            recordesHTML() +
+        '</section>' +
+
         // ─── Volume Semanal ─────────────────────────────────────────
         '<section class="evol-section">' +
             '<h3 class="evol-section-title">Volume Semanal <span class="evol-sub">(últimas 8 semanas)</span></h3>' +

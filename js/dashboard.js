@@ -365,6 +365,7 @@ function _dashAtalhos() {
             '<button class="dash-atl dash-atl--evolucao"    onclick="verEvolucao()">📈<span>Evolução</span></button>' +
             '<button class="dash-atl dash-atl--agenda"      onclick="verAgenda()">📆<span>Agenda</span></button>' +
             '<button class="dash-atl dash-atl--biblioteca"  onclick="verBiblioteca()">📚<span>Biblioteca</span></button>' +
+            '<button class="dash-atl dash-atl--medidas"     onclick="verMedidas()">⚖️<span>Medidas</span></button>' +
         '</div>'
     );
 }
