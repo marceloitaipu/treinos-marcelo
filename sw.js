@@ -1,5 +1,6 @@
 // Aumente a versão ao publicar mudanças nos arquivos abaixo.
 const CACHE_PREFIX = 'tm-';
+// Ao subir esta versão, mude também o número no topo da tela (index.html, version-badge)
 const CACHE_NAME   = CACHE_PREFIX + 'v11.1.0';
 const TEMPO_LIMITE_REDE_MS = 3000;
 
