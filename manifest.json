@@ -1,11 +1,11 @@
 {
-  "name": "Treinos Marcelo",
-  "short_name": "Treinos Marcelo",
-  "description": "App completo de treinos com controle de peso e edição - 7 tipos de treino",
+  "name": "TreinoFlow",
+  "short_name": "TreinoFlow",
+  "description": "Seus treinos, seu ritmo. Controle de peso, histórico e progressão de carga.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#0a0716",
-  "theme_color": "#0a0716",
+  "background_color": "#0F172A",
+  "theme_color": "#0F172A",
   "orientation": "portrait-primary",
   "scope": "./",
   "lang": "pt-BR",
@@ -38,6 +38,19 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Ver Histórico",
+      "short_name": "Histórico",
+      "url": "./?acao=historico",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
   ]
 }

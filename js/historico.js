@@ -1,4 +1,4 @@
-﻿// =============================================
+// =============================================
 //  HISTÓRICO DE TREINOS — UI + REGISTRO
 //  Dependências: utils.js, storage.js, series.js, historico-detalhado.js
 // =============================================
@@ -27,12 +27,13 @@ function registrarHistorico(tipoIndex, treinoIndex, treinoNome, exercicios, star
     // 2) Registro legado V1 (mantém compat com backup antigo)
     var _ids = obterIds(tipoIndex, treinoIndex);
     var exerciciosLegado = exercicios.map(function(ex, i) {
+        var nome = exNome(ex); // suporta string ou objeto de biblioteca
         var sets = loadSets(_ids.tipoId, _ids.treinoId, i);
         var done = sets.filter(function(s) { return s.completed; });
-        if (done.length === 0) return ex;
+        if (done.length === 0) return nome;
         var maxW = done.reduce(function(a, s) { return Math.max(a, s.weight || 0); }, 0);
         var reps = done.reduce(function(a, s) { return a + (parseInt(s.reps) || 0); }, 0);
-        return ex + ' (' + done.length + 'x' + (maxW > 0 ? maxW + 'kg' : '') + (reps > 0 ? ' · ' + reps + 'reps' : '') + ')';
+        return nome + ' (' + done.length + 'x' + (maxW > 0 ? maxW + 'kg' : '') + (reps > 0 ? ' · ' + reps + 'reps' : '') + ')';
     });
     var v1Hist = carregarHistoricoV1();
     v1Hist.unshift({
@@ -42,7 +43,7 @@ function registrarHistorico(tipoIndex, treinoIndex, treinoNome, exercicios, star
         nome:      treinoNome,
         exercicios: exerciciosLegado
     });
-    if (v1Hist.length > 50) v1Hist.pop();
+    if (v1Hist.length > HIST_V2_MAX) v1Hist.pop();
     localStorage.setItem('marceloHistorico', JSON.stringify(v1Hist));
 
     // Atualiza o dashboard após registrar novo treino
@@ -198,6 +199,12 @@ function _histCardV2HTML(h) {
     var typeBadge = h.workoutTypeName
         ? '<span class="hist-badge hist-tipo-badge">' + esc(h.workoutTypeName) + '</span>'
         : '';
+    var substCount = h.exercises
+        ? h.exercises.filter(function(e) { return e.substitution; }).length
+        : 0;
+    var substBadge = substCount > 0
+        ? '<span class="hist-badge hist-subst-badge">\ud83d\udd04 ' + substCount + ' subst.</span>'
+        : '';
 
     var metricsItems = [];
     if (exCount > 0)          metricsItems.push('<span>' + exCount + ' exerc.</span>');
@@ -209,7 +216,7 @@ function _histCardV2HTML(h) {
             '<span class="hist-card-date">' +
                 esc(dataBR) + (timeStr ? ' \u00B7 ' + esc(timeStr) : '') +
             '</span>' +
-            '<div class="hist-card-badges">' + durBadge + typeBadge + '</div>' +
+            '<div class="hist-card-badges">' + durBadge + typeBadge + substBadge + '</div>' +
         '</div>' +
         '<div class="hist-card-nome">' + esc(h.workoutName) + '</div>' +
         (metricsItems.length > 0
@@ -300,6 +307,12 @@ function verDetalhesTreino(histId) {
                     '<span class="hist-det-ex-nome">' + esc(ex.name) + '</span>' +
                     '<span class="hist-det-skip-tag">n\u00E3o realizado</span>' +
                 '</div>' +
+                (ex.substitution
+                    ? '<div class="hist-det-sub-info">' +
+                        'Exercício original: <strong>' + esc(ex.substitution.originalName) + '</strong>' +
+                        ' \u00B7 Motivo: <em>' + esc(ex.substitution.reason) + '</em>' +
+                      '</div>'
+                    : '') +
             '</div>';
         }
 
@@ -315,10 +328,19 @@ function verDetalhesTreino(histId) {
         return '<div class="hist-det-ex">' +
             '<div class="hist-det-ex-header">' +
                 '<span class="hist-det-ex-nome">' + esc(ex.name) + '</span>' +
+                (ex.substitution
+                    ? '<span class="hist-det-sub-tag">\ud83d\udd04 Substituído</span>'
+                    : '') +
                 (ex.totalVolume > 0
                     ? '<span class="hist-det-ex-vol">' + histFormatVolume(ex.totalVolume) + '</span>'
                     : '') +
             '</div>' +
+            (ex.substitution
+                ? '<div class="hist-det-sub-info">' +
+                    'Exercício original: <strong>' + esc(ex.substitution.originalName) + '</strong>' +
+                    ' \u00B7 Motivo: <em>' + esc(ex.substitution.reason) + '</em>' +
+                  '</div>'
+                : '') +
             '<table class="hist-det-table">' +
                 '<thead><tr>' +
                     '<th>S\u00E9r.</th><th>Peso</th><th>Reps</th><th>Volume</th>' +

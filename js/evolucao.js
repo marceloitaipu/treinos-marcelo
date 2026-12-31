@@ -297,6 +297,13 @@ function _buildEvolucaoHTML(hist) {
         '</div>' +
         '<button class="evol-btn-fechar" onclick="_fecharEvolucao()" aria-label="Fechar">✕</button>' +
 
+        // ─── Análise Inteligente ────────────────────────────────────
+        '<section class="evol-section">' +
+            '<h3 class="evol-section-title">🧠 Análise do Treino</h3>' +
+            '<p style="font-size:0.84rem;color:#94A3B8;margin:0 0 12px">Insights gerados automaticamente a partir do seu histórico.</p>' +
+            '<button class="analise-btn-abrir" onclick="verAnalise()">🧠 Analisar meus dados</button>' +
+        '</section>' +
+
         // ─── Resumo Geral ───────────────────────────────────────────
         '<section class="evol-section">' +
             '<h3 class="evol-section-title">Resumo do Mês</h3>' +
@@ -318,6 +325,14 @@ function _buildEvolucaoHTML(hist) {
                     '<span class="evol-stat-label">Último treino</span>' +
                 '</div>' +
             '</div>' +
+        '</section>' +
+
+        // ─── Sugestões de Progressão ────────────────────────────────
+        '<section class="evol-section">' +
+            '<h3 class="evol-section-title">📊 Sugestões de Progressão</h3>' +
+            (typeof progPainelGeralHTML === 'function'
+                ? progPainelGeralHTML()
+                : '<p class="evol-empty">Finalize alguns treinos para ver as recomendações.</p>') +
         '</section>' +
 
         // ─── Volume Semanal ─────────────────────────────────────────
@@ -441,6 +456,25 @@ function _renderEstatExercicio(exNome, histParam) {
         '</div>';
 
     div.innerHTML = statsHTML + tabelaHTML + canvasHTML;
+
+    // Adicionar sugestão de progressão para este exercício (se progressao.js carregado)
+    if (typeof analisarProgressao === 'function') {
+        var _pInfo  = _progBuscarInfoEx(exNome);
+        var _pSug   = analisarProgressao(exNome, _pInfo.equipment, _pInfo.defaultReps);
+        // Persistir sugestão atualizada
+        var _pTodas = carregarSugestoes();
+        var _pAnt   = _pTodas[exNome];
+        if (_pAnt && _pAnt.action === _pSug.action &&
+            _pAnt.suggestedWeight === _pSug.suggestedWeight && _pAnt.applied) _pSug.applied = true;
+        _pTodas[exNome] = _pSug;
+        salvarSugestoes(_pTodas);
+        if (_pSug.action !== 'sem_dados') {
+            var _pWrap = document.createElement('div');
+            _pWrap.className = 'evol-prog-wrap';
+            _pWrap.innerHTML = _progCardHTML(_pSug);
+            div.insertBefore(_pWrap, div.firstChild);
+        }
+    }
 
     // Desenhar após DOM update
     setTimeout(function() {

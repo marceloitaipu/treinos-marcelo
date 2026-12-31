@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>🧪 Testes — Treinos Marcelo</title>
+<title>🧪 Testes — TreinoFlow</title>
 <style>
   :root {
     --pass: #06d6a0; --fail: #ff4757; --skip: #ffd60a;
@@ -99,7 +99,7 @@
 <body>
 
 <h1>🧪 Testes Automatizados</h1>
-<p class="subtitle">Treinos Marcelo v2.0 — <span id="ts"></span></p>
+<p class="subtitle">TreinoFlow — <span id="ts"></span></p>
 
 <button id="run-btn" onclick="runAll()">▶ Rodar todos os testes</button>
 
@@ -588,12 +588,14 @@ const suites = [
           assertEqual(hist[0].nome, 'Treino A Teste');
         }
       },
-      { name: 'registrarHistorico() — não ultrapassa 50 entradas',
+      { name: 'registrarHistorico() — limita a HIST_V2_MAX (500) entradas',
         run: () => {
-          W.localStorage.removeItem('marceloHistorico');
-          for (let i = 0; i < 55; i++) W.registrarHistorico(0, 0, `Treino ${i}`, ['Ex']);
+          const cheio = Array.from({ length: 499 }, (_, i) => ({ data: '01/01/2020, 10:00:00', nome: 'Antigo ' + i, exercicios: [] }));
+          W.localStorage.setItem('marceloHistorico', JSON.stringify(cheio));
+          for (let i = 0; i < 5; i++) W.registrarHistorico(0, 0, `Treino ${i}`, ['Ex']);
           const hist = JSON.parse(W.localStorage.getItem('marceloHistorico'));
-          assert(hist.length <= 50, `Histórico tem ${hist.length} entradas (limite 50)`);
+          assertEqual(hist.length, 500);
+          assertEqual(hist[0].nome, 'Treino 4');
         }
       },
       { name: 'verHistorico() — abre modal com título correto',
@@ -673,6 +675,114 @@ const suites = [
           W.importarBackup();
           inp.click = origClick;
           assert(clicked, 'Input de importação não foi clicado');
+        }
+      },
+    ]
+  },
+
+  // ── 9b. TreinoFlow ─────────────────────────
+  { group: '🔄 Substituição, agenda e mesclagem',
+    tests: [
+      { name: 'substituir exercício — histórico grava o substituto e as séries originais voltam',
+        run: () => {
+          W.fecharModal();
+          const ids = W.obterIds(0, 0);
+          const original = W.exNome(G('todosTipos[0].treinos[0].exercicios[0]'));
+          W.saveSets(ids.tipoId, ids.treinoId, 0, [{ weight: 40, reps: 10, completed: false }]);
+          W.selecionarTipo(0);
+          W.iniciarTreino(0);
+          const novo = W.carregarBiblioteca().find(e => e.name !== original);
+          W._aplicarSubstituicao(0, 0, 0, novo);
+          W.toggleSerieConcluida(0, 0, 0, 0);
+          W.fecharTreinoModal(0, 0);
+          const ex = W.carregarHistoricoV2()[0].exercises[0];
+          assertEqual(ex.name, novo.name);
+          assertEqual(ex.substitution.originalName, original);
+          assertEqual(W.loadSets(ids.tipoId, ids.treinoId, 0)[0].weight, 40);
+        }
+      },
+      { name: 'agenda — marcar descanso não perde o treino escolhido em outro dia',
+        run: () => {
+          W.verAgenda();
+          const card = W.document.querySelector('.ag-day-card[data-day="monday"]');
+          const tipo = G('todosTipos[0]');
+          card.querySelector('.ag-tipo-sel').value = tipo.id;
+          W._agendaOnTipoChange(card.querySelector('.ag-tipo-sel'));
+          card.querySelector('.ag-treino-sel').value = tipo.treinos[0].id;
+          W._agendaToggleDescanso('sunday');
+          const agenda = W.carregarAgenda();
+          W._fecharAgenda();
+          W.localStorage.removeItem('marceloAgendaSemanal');
+          assertEqual(agenda.monday && agenda.monday.workoutId, tipo.treinos[0].id);
+          assertEqual(agenda.sunday.type, 'rest');
+        }
+      },
+      { name: 'agenda — outro treino feito no dia não conclui o agendado',
+        run: () => {
+          const ent = { type: 'workout', workoutTypeId: 't1', workoutId: 'a' };
+          const reg = id => [{ version: 2, date: '2026-01-05', tipoId: 't1', treinoId: id, completedSets: 3 }];
+          assertEqual(W._agendaFeitoEm(reg('b'), '2026-01-05', ent), false);
+          assertEqual(W._agendaFeitoEm(reg('a'), '2026-01-05', ent), true);
+        }
+      },
+      { name: 'análise — exercício pulado não conta como grupo treinado',
+        run: () => {
+          const h = { version: 2, date: W.dataLocalISO(), exercises: [
+            { name: 'Supino reto', completedSets: 3 }, { name: 'Supino inclinado', completedSets: 3 },
+            { name: 'Agachamento', completedSets: 0 }, { name: 'Leg press', completedSets: 0 }, { name: 'Stiff', completedSets: 0 }] };
+          assertContains(W._anAlertaConcentracao([h, h, h, h]).mensagem, '100% dos exercícios recentes foram de <strong>Peito');
+        }
+      },
+      { name: 'progressão — nome com apóstrofo aplica a carga',
+        run: () => {
+          const nome = "Farmer's carry";
+          W.salvarSugestoes({ [nome]: { exName: nome, action: 'aumentar', suggestedWeight: 45, message: '' } });
+          const div = W.document.createElement('div');
+          div.innerHTML = W._progBotoesHTML(W.carregarSugestoes()[nome]);
+          W.document.body.appendChild(div);
+          div.querySelector('.btn-prog-aplicar').click();
+          div.remove();
+          const kg = W.progGetPrefill(nome);
+          W.localStorage.removeItem('marceloProgressaoSugestoes');
+          W.localStorage.removeItem('marceloProgressaoPrefill');
+          assertEqual(kg, 45);
+        }
+      },
+      { name: 'progressão — sugestão com carga nova volta a oferecer "Aplicar"',
+        run: () => {
+          const nome = W.exNome(G('todosTipos[0].treinos[0].exercicios[0]'));
+          const hist = W.localStorage.getItem('marceloHistoricoV2');
+          const reg = (id, kg, reps) => ({ id, version: 2, date: '2026-01-01', exercises: [{ name: nome, completedSets: 1,
+            sets: [{ weight: kg, reps, completed: true, volume: kg * reps }] }] });
+          W.localStorage.setItem('marceloHistoricoV2', JSON.stringify([reg('2', 42.5, 10), reg('1', 40, 10)]));
+          W.salvarSugestoes({ [nome]: { exName: nome, action: 'aumentar', suggestedWeight: 42.5, applied: true } });
+          const sug = W.gerarSugestoesTreino(0, 0)[0];
+          if (hist) W.localStorage.setItem('marceloHistoricoV2', hist); else W.localStorage.removeItem('marceloHistoricoV2');
+          W.localStorage.removeItem('marceloProgressaoSugestoes');
+          assertEqual(sug.action, 'aumentar');
+          assertEqual(sug.suggestedWeight, 45);
+          assertEqual(sug.applied, false);
+        }
+      },
+      { name: 'mesclar backup — treino novo traz as séries e o histórico fica em ordem',
+        run: () => {
+          const antes = JSON.stringify(G('todosTipos'));
+          const hist  = W.localStorage.getItem('marceloHistoricoV2');
+          W._importarMesclar({ data: {
+            workoutTypes: [{ id: 'tMesclar', nome: 'Tipo Mesclado', treinos: [{ id: 'trM', letra: 'A', nome: 'M', descricao: '', classe: 'treino-a', exercicios: ['X'] }] }],
+            sets: { sets_tMesclar_trM_0: '[{"weight":33,"reps":5,"completed":false}]' },
+            historyV2: [{ id: 'velho', version: 2, date: '2020-01-01', startedAt: '2020-01-01T12:00:00.000Z', exercises: [] },
+                        { id: 'novo',  version: 2, date: '2099-01-01', startedAt: '2099-01-01T12:00:00.000Z', exercises: [] }]
+          } });
+          const peso  = W.loadSets('tMesclar', 'trM', 0)[0].weight;
+          const lista = W.carregarHistoricoV2();
+          W.eval('todosTipos.splice(0, todosTipos.length, ...' + antes + ')');
+          W.salvarTodosOsTreinos();
+          W.clearSets('tMesclar', 'trM', 0);
+          if (hist) W.localStorage.setItem('marceloHistoricoV2', hist); else W.localStorage.removeItem('marceloHistoricoV2');
+          assertEqual(peso, 33);
+          assertEqual(lista[0].id, 'novo');
+          assertEqual(lista[lista.length - 1].id, 'velho');
         }
       },
     ]

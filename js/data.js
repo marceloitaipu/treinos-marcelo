@@ -250,7 +250,7 @@ const todosTipos = [
 //  INICIALIZAÇÃO
 // =============================================
 
-// Normaliza exercícios: aceita string ou objeto {nome,...}
+// Normaliza exercícios: aceita string, objeto legado {nome,...} ou objeto de biblioteca {_libId,...}
 function normalizarExercicios(lista) {
     if (!Array.isArray(lista)) return lista;
     return lista.map(function(tipo) {
@@ -258,11 +258,17 @@ function normalizarExercicios(lista) {
         tipo.treinos = tipo.treinos.map(function(t) {
             if (!Array.isArray(t.exercicios)) return t;
             // v3.x guardava { nome, series, reps, peso }: separa para importarSeriesV3()
-            if (t.exercicios.some(function(ex) { return ex && typeof ex === 'object'; })) {
-                t._metas = t.exercicios.map(function(ex) { return ex && typeof ex === 'object' ? ex : null; });
+            var ehV3 = function(ex) { return !!ex && typeof ex === 'object' && !ex._libId; };
+            if (t.exercicios.some(ehV3)) {
+                t._metas = t.exercicios.map(function(ex) { return ehV3(ex) ? ex : null; });
             }
             t.exercicios = t.exercicios.map(function(ex) {
-                return (typeof ex === 'object' && ex !== null && ex.nome) ? ex.nome : String(ex);
+                if (typeof ex === 'string') return ex;
+                if (typeof ex === 'object' && ex !== null) {
+                    if (ex._libId) return ex;   // objeto de biblioteca — preservar
+                    if (ex.nome)   return ex.nome; // legado {nome, series} → string
+                }
+                return String(ex);
             });
             return t;
         });
