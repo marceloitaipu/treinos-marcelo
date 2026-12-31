@@ -39,6 +39,20 @@ function importarBackup() {
     document.getElementById('inputImportacao').click();
 }
 
+/** Formato { app, version: '4.0', data: { workoutTypes, history, ... } } → formato deste app. */
+function converterBackupV4(dados) {
+    const d = dados && dados.data;
+    if (!d || !Array.isArray(d.workoutTypes)) return dados;
+    return {
+        versao:      dados.version,
+        data:        dados.exportedAt,
+        treinos:     d.workoutTypes,
+        historico:   Array.isArray(d.history)   ? d.history   : [],
+        historicoV2: Array.isArray(d.historyV2) ? d.historyV2 : [],
+        pesos:       d.sets || {}
+    };
+}
+
 function processarImportacao(event) {
     const file = event.target.files[0];
     if (!file) return;
@@ -46,7 +60,7 @@ function processarImportacao(event) {
     const reader = new FileReader();
     reader.onload = function (e) {
         try {
-            const dados = JSON.parse(e.target.result);
+            const dados = converterBackupV4(JSON.parse(e.target.result));
 
             // Suporta três formatos:
             // 1) Novo: { versao, treinos: [...], historico, pesos }
