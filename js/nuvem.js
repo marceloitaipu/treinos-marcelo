@@ -69,9 +69,11 @@ async function _nuvemEnviar(forcar) {
             try { gist = await _nuvemPedir('GET', '/gists/' + cfg.gistId); }
             catch (e) { if (e.status !== 404) throw e; } // apagado no GitHub: cria outro
         }
-        if (gist && !forcar && _nuvemVersao(gist) !== cfg.versao) {
+        // A versão é conferida agora, na nuvem: o estado salvo aqui pode estar velho
+        if (gist && _nuvemVersao(gist) !== cfg.versao &&
+            !(forcar && confirm('Há outro backup na nuvem, feito em outro aparelho.\n\nSubstituir pelos dados deste celular?'))) {
             _nuvemGravar({ estado: 'conflito' });
-            mostrarNotificacao('☁️ O backup da nuvem mudou em outro aparelho. Abra Backup para escolher.', 'warning');
+            if (!forcar) mostrarNotificacao('☁️ O backup da nuvem mudou em outro aparelho. Abra Backup para escolher.', 'warning');
             return false;
         }
         gist = gist
@@ -169,12 +171,10 @@ function desconectarNuvem() {
 // ─── Enviar e restaurar pelo menu de backup ──────────────────────────────────
 
 async function enviarNuvemAgora() {
-    var cfg = _nuvemLer();
-    if (cfg.estado === 'conflito' &&
-        !confirm('Substituir o backup da nuvem pelos dados deste celular?')) return;
     mostrarNotificacao('☁️ Enviando...');
     var ok = await _nuvemEnviar(true);
     abrirBackup();
+    if (!ok && _nuvemLer().estado === 'conflito') return mostrarNotificacao('☁️ Nada foi enviado. O backup da nuvem continua como estava.');
     mostrarNotificacao(ok ? '☁️ Backup enviado!' : '❌ Não consegui enviar. Tente de novo com internet.', ok ? 'success' : 'error');
 }
 
