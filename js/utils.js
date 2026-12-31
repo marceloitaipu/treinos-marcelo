@@ -8,6 +8,10 @@
 let tipoAtualIndex    = 0;       // índice do tipo de treino selecionado
 let modalTreinoAberto = null;    // { tipoIndex, treinoIndex } | null
 
+// --- Estado de substituições da sessão atual ---
+// Mapa: exercicioIdx (number) → { originalExercicio, substituto (objeto lib), reason (string), permanent (bool) }
+var _sessionSubstitutions = {};
+
 // =============================================
 //  UTILITÁRIOS DE SEGURANÇA
 // =============================================
@@ -40,6 +44,11 @@ function gerarId() {
     return Date.now().toString(36) + Math.random().toString(36).substr(2, 5);
 }
 
+// Extrai o nome de um exercício que pode ser string ou objeto de biblioteca
+function exNome(ex) {
+    return (typeof ex === 'object' && ex !== null && ex.nome) ? ex.nome : String(ex || '');
+}
+
 function mostrarNotificacao(mensagem, tipo = 'success') {
     // Remove notificação existente para não acumular
     const existente = document.querySelector('.notification');
@@ -54,4 +63,3 @@ function mostrarNotificacao(mensagem, tipo = 'success') {
         if (document.body.contains(notif)) notif.remove();
     }, 3000);
 }
-

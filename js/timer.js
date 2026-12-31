@@ -142,4 +142,3 @@ function tocarSomTimer() {
         setTimeout(() => ctx.close(), 1500); // libera o áudio (há limite de contextos)
     } catch (e) { /* Web Audio não suportado */ }
 }
-

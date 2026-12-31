@@ -53,20 +53,27 @@ function carregarTreinosTipo(tipoIndex) {
         const progresso = treino.exercicios.length > 0
             ? Math.round((totalConcluidos / treino.exercicios.length) * 100) : 0;
 
+        var exCount = treino.exercicios.length;
         card.innerHTML = `
             <div class="treino-header">
                 <div class="treino-letra">${esc(treino.letra)}</div>
                 <div class="treino-info">
                     <h3>${esc(treino.nome)}</h3>
                     <p>${esc(treino.descricao)}</p>
-                    ${progresso > 0 ? `<span class="serie-badge ${progresso === 100 ? 'completo' : ''}">
-                        ${progresso === 100 ? '✅' : '🏃'} ${progresso}% feito
-                    </span>` : ''}
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px;">
+                        <span class="treino-count-badge">💪 ${exCount} ex.</span>
+                        ${progresso > 0 ? `<span class="serie-badge ${progresso === 100 ? 'completo' : ''}">
+                            ${progresso === 100 ? '✅' : '🔥'} ${progresso}%
+                        </span>` : ''}
+                    </div>
                 </div>
+            </div>
+            <div class="treino-prog-bar-wrap">
+                <div class="treino-prog-bar-fill" style="width:${progresso}%"></div>
             </div>
             <div class="treino-actions">
                 <button class="btn-iniciar" onclick="iniciarTreino(${index})">
-                    🚀 Iniciar Treino
+                    ▶ Iniciar
                 </button>
                 <button class="btn-edit" onclick="editarTreino(${index})" title="Editar treino">
                     ✏️

@@ -39,7 +39,8 @@ function construirRegistroV2(tipoIndex, treinoIndex, startedAt) {
     var totalCompSets = 0;
     var totalReps     = 0;
 
-    var exercises = treino.exercicios.map(function(nome, i) {
+    var exercises = treino.exercicios.map(function(ex, i) {
+        var nome    = exercicioDaSessao(ex, i); // o substituto, se houve troca
         var rawSets = loadSets(_ids.tipoId, _ids.treinoId, i);
         var exVol  = 0;
         var exReps = 0;
@@ -58,13 +59,25 @@ function construirRegistroV2(tipoIndex, treinoIndex, startedAt) {
         totalCompSets += exComp;
         totalReps     += exReps;
 
-        return {
-            name:          nome,
+        // Construir entrada base
+        var exEntry = {
+            name:          exNome(nome),
             totalVolume:   exVol,
             completedSets: exComp,
             totalReps:     exReps,
             sets:          setsOut
         };
+
+        // Verificar se houve substituição nesta sessão para este índice
+        if (typeof _sessionSubstitutions !== 'undefined' && _sessionSubstitutions[i]) {
+            var sub = _sessionSubstitutions[i];
+            exEntry.substitution = {
+                originalName: exNome(sub.originalExercicio),
+                reason:       sub.reason
+            };
+        }
+
+        return exEntry;
     });
 
     return {

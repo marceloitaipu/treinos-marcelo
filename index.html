@@ -3,13 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>💪 Treinos Marcelo - 7 Tipos</title>
+    <title>TreinoFlow — Seus Treinos, Seu Ritmo</title>
     <meta name="description" content="App completo de treinos com controle de peso e edicao">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#0a0716">
+    <meta name="theme-color" content="#0F172A">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
@@ -21,17 +21,18 @@
     <div class="app-wrapper">
     <div class="header">
         <div class="header-brand">
-            <div>
-                <h1>💪 Treinos Marcelo</h1>
-                <p>Controle completo de treinos com peso e edição personalizada</p>
+            <div class="brand-area">
+                <img src="Assets/logo-treinoflow.png" alt="TreinoFlow" class="app-logo">
             </div>
             <span class="version-badge">v4.0</span>
         </div>
         <div class="header-acoes">
-            <button class="btn-acao-header btn-backup"    onclick="exportarBackup()">💾 Exportar Backup</button>
-            <button class="btn-acao-header btn-restaurar" onclick="importarBackup()">📂 Restaurar Backup</button>
+            <button class="btn-acao-header btn-backup"    onclick="abrirBackup()">💾 Backup</button>
             <button class="btn-acao-header btn-historico" onclick="verHistorico()">📊 Histórico</button>
             <button class="btn-acao-header btn-evolucao"  onclick="verEvolucao()">📈 Evolução</button>
+            <button class="btn-acao-header btn-analise"   onclick="verAnalise()">🧠 Análise</button>
+            <button class="btn-acao-header btn-agenda"     onclick="verAgenda()">📆 Agenda</button>
+            <button class="btn-acao-header btn-biblioteca" onclick="verBiblioteca()">📚 Biblioteca</button>
             <button class="btn-acao-header btn-novo-tipo"  onclick="novoTipoTreino()">➕ Novo Tipo</button>
             <button class="btn-acao-header btn-del-tipo"   onclick="deletarTipoAtual()">🗑️ Deletar Tipo</button>
             <button class="btn-acao-header btn-add-treino" onclick="novoTreinoNoTipo()">📋 Novo Treino</button>
@@ -65,20 +66,15 @@
     <script src="js/historico-detalhado.js"></script>
     <script src="js/historico.js"></script>
     <script src="js/evolucao.js"></script>
+    <script src="js/agenda.js"></script>
+    <script src="js/biblioteca.js"></script>
+    <script src="js/progressao.js"></script>
     <script src="js/dashboard.js"></script>
+    <script src="js/analise.js"></script>
     <script src="js/backup.js"></script>
+    <script src="js/pwa.js"></script>
     <script src="js/app.js"></script>
 
-    <script>
-        // Registro do Service Worker (habilita PWA offline)
-        if ('serviceWorker' in navigator) {
-            window.addEventListener('load', function () {
-                navigator.serviceWorker.register('sw.js')
-                    .then(function (reg) { console.log('SW registrado:', reg.scope); })
-                    .catch(function (err) { console.warn('SW nao registrado:', err); });
-            });
-        }
-    </script>
     </div><!-- /.app-wrapper -->
 </body>
 </html>

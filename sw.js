@@ -1,6 +1,6 @@
 // Aumente a versão ao publicar mudanças nos arquivos abaixo.
 const CACHE_PREFIX = 'tm-';
-const CACHE_NAME   = CACHE_PREFIX + 'v9.0.0';
+const CACHE_NAME   = CACHE_PREFIX + 'v10.0.0';
 const TEMPO_LIMITE_REDE_MS = 3000;
 
 // Caminhos relativos: funciona na raiz (Firebase) e em subpasta (GitHub Pages).
@@ -10,6 +10,7 @@ const ARQUIVOS = [
     'manifest.json',
     'icons/icon-192.png',
     'icons/icon-512.png',
+    'Assets/logo-treinoflow.png',
     'css/style.css',
     'js/utils.js',
     'js/data.js',
@@ -21,8 +22,13 @@ const ARQUIVOS = [
     'js/historico-detalhado.js',
     'js/historico.js',
     'js/evolucao.js',
+    'js/agenda.js',
+    'js/biblioteca.js',
+    'js/progressao.js',
     'js/dashboard.js',
+    'js/analise.js',
     'js/backup.js',
+    'js/pwa.js',
     'js/app.js'
 ];
 
@@ -31,7 +37,6 @@ self.addEventListener('install', (event) => {
         caches.open(CACHE_NAME)
             // cache: 'reload' ignora o cache HTTP e baixa a versão atual
             .then((cache) => cache.addAll(ARQUIVOS.map((url) => new Request(url, { cache: 'reload' }))))
-            .then(() => self.skipWaiting())
     );
 });
 
@@ -71,4 +76,9 @@ self.addEventListener('fetch', (event) => {
     if (event.request.method !== 'GET') return;
     if (new URL(event.request.url).origin !== self.location.origin) return;
     event.respondWith(redeComCache(event));
+});
+
+// "Atualizar agora" no aviso de nova versão (js/pwa.js)
+self.addEventListener('message', (event) => {
+    if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });

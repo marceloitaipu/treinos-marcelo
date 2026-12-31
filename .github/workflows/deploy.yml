@@ -45,7 +45,7 @@ jobs:
       - name: Montar site
         run: |
           mkdir _site
-          cp -r index.html 404.html marcelo-7-tipos-final.html manifest.json sw.js css js icons _site/
+          cp -r index.html 404.html marcelo-7-tipos-final.html manifest.json sw.js css js icons Assets _site/
 
       - name: Setup Pages
         uses: actions/configure-pages@v4

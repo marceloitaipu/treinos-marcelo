@@ -6,7 +6,7 @@
 // =============================================
 
 document.addEventListener('DOMContentLoaded', function () {
-    console.log('💪 Inicializando Treinos Marcelo com 7 tipos...');
+    console.log('💪 Inicializando TreinoFlow...');
     guardarCopiaOriginal();     // cópia intacta dos dados antes de converter
     carregarTreinosSalvos();
     garantirIds(todosTipos);    // garante IDs em todos os tipos/treinos
@@ -15,6 +15,9 @@ document.addEventListener('DOMContentLoaded', function () {
     salvarTodosOsTreinos();     // persiste os IDs recém-atribuídos
     carregarTreinos();
     renderDashboard();
+
+    // Atalho do ícone (manifest.json)
+    if (new URLSearchParams(location.search).get('acao') === 'historico') verHistorico();
 
     // Fechar modal com Escape — pede confirmação se treino estiver ativo
     document.addEventListener('keydown', function (e) {
@@ -30,7 +33,7 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 
 // =============================================
-//  NOVO TIPO DE TREINO
+//  GESTÃO DE TIPOS E TREINOS
 // =============================================
 function novoTipoTreino() {
     const modal = document.createElement('div');
@@ -238,3 +241,5 @@ function salvarNovoTreino(letra, classe) {
     renderDashboard();
     mostrarNotificacao(`✅ Treino "${novoNome}" criado!`);
 }
+
+console.log('💪 TreinoFlow carregado!');

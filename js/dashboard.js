@@ -156,11 +156,14 @@ function _dashBuildHTML(hist) {
     var msg       = _dashMensagem(hist);
     var evolRap   = _dashEvolucaoRapida(hist);
 
+    // Treino de hoje pela agenda (override do próximo se configurado)
+    var agendaHoje = (typeof agendaTreinoHoje === 'function') ? agendaTreinoHoje() : null;
+
     return (
         '<div class="dash-wrapper">' +
             _dashBanner(msg) +
             '<div class="dash-grid-top">' +
-                _dashCardProximo(proximo) +
+                (agendaHoje ? _dashCardAgendaHoje(agendaHoje) : _dashCardProximo(proximo)) +
                 _dashCardSemana(semana, v2Count === 0) +
             '</div>' +
             _dashCardUltimo(ultimo) +
@@ -319,15 +322,49 @@ function _dashEvItem(icon, label, conteudo) {
     );
 }
 
+// ── Card: Treino de hoje pela agenda ───────────────────────
+
+function _dashCardAgendaHoje(a) {
+    var descHTML = a.treinoDesc
+        ? '<p class="dash-prox-desc">' + esc(a.treinoDesc) + '</p>'
+        : '';
+
+    if (a.concluido) {
+        return (
+            '<div class="dash-card dash-card--prox dash-card--agenda-hoje">' +
+                '<span class="dash-eyebrow">📆 Treino de hoje</span>' +
+                '<div class="dash-prox-nome">' + esc(a.treinoNome) + '</div>' +
+                descHTML +
+                '<span class="dash-prox-tipo-badge">' + esc(a.tipoNome) + '</span>' +
+                '<span class="dash-agenda-badge-concluido">✅ Concluído hoje!</span>' +
+            '</div>'
+        );
+    }
+
+    return (
+        '<div class="dash-card dash-card--prox dash-card--agenda-hoje">' +
+            '<span class="dash-eyebrow">📆 Treino de hoje</span>' +
+            '<div class="dash-prox-nome">' + esc(a.treinoNome) + '</div>' +
+            descHTML +
+            '<span class="dash-prox-tipo-badge">' + esc(a.tipoNome) + '</span>' +
+            '<button class="dash-btn-primary" ' +
+                'onclick="_dashIniciarProximo(' + a.tipoIndex + ',' + a.treinoIndex + ')">' +
+                '▶ Iniciar agora' +
+            '</button>' +
+        '</div>'
+    );
+}
+
 // ── Atalhos rápidos ─────────────────────────────────────────
 
 function _dashAtalhos() {
     return (
         '<div class="dash-atalhos">' +
-            '<button class="dash-atl dash-atl--treino"   onclick="_dashScrollTreinos()">🏋<span>Treinos</span></button>' +
-            '<button class="dash-atl dash-atl--hist"     onclick="verHistorico()">📊<span>Histórico</span></button>' +
-            '<button class="dash-atl dash-atl--evolucao" onclick="verEvolucao()">📈<span>Evolução</span></button>' +
-            '<button class="dash-atl dash-atl--backup"   onclick="exportarBackup()">💾<span>Backup</span></button>' +
+            '<button class="dash-atl dash-atl--treino"      onclick="_dashScrollTreinos()">🏋<span>Treinos</span></button>' +
+            '<button class="dash-atl dash-atl--hist"        onclick="verHistorico()">📊<span>Histórico</span></button>' +
+            '<button class="dash-atl dash-atl--evolucao"    onclick="verEvolucao()">📈<span>Evolução</span></button>' +
+            '<button class="dash-atl dash-atl--agenda"      onclick="verAgenda()">📆<span>Agenda</span></button>' +
+            '<button class="dash-atl dash-atl--biblioteca"  onclick="verBiblioteca()">📚<span>Biblioteca</span></button>' +
         '</div>'
     );
 }

@@ -129,9 +129,9 @@ function getLastSetsForExercise(exercicioNome, treinoNome) {
 /** Coleta as séries de todos os exercícios para salvar no histórico. */
 function coletarDadosSeries(tipoIndex, treinoIndex, exercicios) {
     var _ids = obterIds(tipoIndex, treinoIndex);
-    return exercicios.map(function(nome, i) {
+    return exercicios.map(function(ex, i) {
         var sets = loadSets(_ids.tipoId, _ids.treinoId, i);
-        return { name: nome, sets: sets };
+        return { name: exNome(ex), sets: sets }; // exNome() suporta string ou objeto
     });
 }
 
@@ -141,22 +141,90 @@ function coletarDadosSeries(tipoIndex, treinoIndex, exercicios) {
  * Cria e retorna o elemento DOM completo para um exercício com séries.
  * Usa document.createElement para evitar XSS em nomes de exercícios.
  */
-function renderExercicioComSeries(exercicioNome, exercicioIdx, tipoIndex, treinoIndex) {
-    var _ids = obterIds(tipoIndex, treinoIndex);
+function renderExercicioComSeries(exercicio, exercicioIdx, tipoIndex, treinoIndex) {
+    var _ids  = obterIds(tipoIndex, treinoIndex);
+    var nomeEx = exNome(exercicio); // suporta string ou objeto de biblioteca
+
+    // Inicializa sets com defaultSets da biblioteca se ainda sem dados salvos
     var sets = loadSets(_ids.tipoId, _ids.treinoId, exercicioIdx);
+    if (sets.length === 1 && !sets[0].completed && !sets[0].weight && !sets[0].reps) {
+        var defSets = (typeof exercicio === 'object' && exercicio && exercicio.defaultSets > 1)
+            ? exercicio.defaultSets : 0;
+        if (defSets > 1) {
+            sets = [];
+            for (var _si = 0; _si < defSets; _si++) sets.push({ weight: 0, reps: 0, completed: false });
+            saveSets(_ids.tipoId, _ids.treinoId, exercicioIdx, sets);
+        }
+    }
+
+    // Aplicar peso pré-preenchido (carga sugerida aceita pelo usuário)
+    if (typeof progGetPrefill === 'function') {
+        var _prefillKg = progGetPrefill(nomeEx);
+        // Vale também sobre o peso do treino passado; só não mexe em treino já começado
+        if (_prefillKg && !sets.some(function(s) { return s.completed; })) {
+            sets = sets.map(function(s) { return { weight: _prefillKg, reps: s.reps || 0, completed: s.completed }; });
+            saveSets(_ids.tipoId, _ids.treinoId, exercicioIdx, sets);
+            progClearPrefill(nomeEx);
+        }
+    }
 
     var wrapper = document.createElement('div');
     wrapper.className = 'exercicio-item';
     wrapper.id = 'exItem_' + exercicioIdx;
     wrapper.dataset.exercicio = exercicioIdx;
+    // Garante layout correto independente de CSS em cache
+    wrapper.style.cssText = 'display:flex!important;flex-direction:column!important;gap:8px;width:100%;box-sizing:border-box;';
 
-    // Header: nome + botão concluir exercício
+    // Header: nome + badge de grupo (se biblioteca) + botão concluir
+    // _mob: aplica layout mobile via JS para não depender do CSS em cache no SW
+    var _mob = window.innerWidth <= 600;
     var headerDiv = document.createElement('div');
     headerDiv.className = 'ex-header';
+    headerDiv.style.cssText = 'display:flex;flex-wrap:wrap;align-items:' +
+        (_mob ? 'flex-start' : 'center') +
+        ';gap:' + (_mob ? '4px 8px' : '8px') +
+        ';width:100%;min-width:0;';
 
     var nomeSpan = document.createElement('span');
     nomeSpan.className = 'exercicio-nome';
-    nomeSpan.textContent = exercicioNome; // textContent — sem risco de XSS
+    nomeSpan.textContent = nomeEx; // textContent — sem risco de XSS
+    nomeSpan.style.cssText = (_mob
+        ? 'flex:0 0 100%;width:100%;font-size:0.93em;line-height:1.35;margin-bottom:2px;'
+        : 'flex:1;') +
+        'min-width:0;word-break:normal;overflow-wrap:break-word;';
+    headerDiv.appendChild(nomeSpan);
+
+    // Badge de grupo muscular para exercícios da biblioteca
+    if (typeof exercicio === 'object' && exercicio !== null && exercicio._libId && exercicio.muscleGroup) {
+        var grupoBadge = document.createElement('span');
+        grupoBadge.className = 'ex-grupo-badge';
+        var cor = (typeof _bibGrupoCores !== 'undefined' && _bibGrupoCores[exercicio.muscleGroup])
+            ? _bibGrupoCores[exercicio.muscleGroup] : '#94A3B8';
+        grupoBadge.style.cssText = 'color:' + cor + ';border-color:' + cor + '55;background:' + cor + '18';
+        grupoBadge.textContent = exercicio.muscleGroup;
+        headerDiv.appendChild(grupoBadge);
+    }
+
+    // Badge de substituição (se este exercício já foi substituído nesta sessão)
+    if (_sessionSubstitutions[exercicioIdx]) {
+        var subBadge = document.createElement('span');
+        subBadge.className = 'ex-substituido-badge';
+        subBadge.id = 'subBadge_' + exercicioIdx;
+        subBadge.title = 'Substituído: ' + exNome(_sessionSubstitutions[exercicioIdx].originalExercicio);
+        subBadge.textContent = '🔄 Substituído';
+        headerDiv.appendChild(subBadge);
+    }
+
+    // Botão Substituir
+    var btnSubst = document.createElement('button');
+    btnSubst.className = 'btn-substituir';
+    btnSubst.id = 'btnSubst_' + exercicioIdx;
+    btnSubst.textContent = '🔄 Substituir';
+    btnSubst.title = 'Substituir este exercício por outro';
+    (function(ei, exObj, ti, tri) {
+        btnSubst.onclick = function() { abrirModalSubstituicao(ei, exObj, ti, tri); };
+    })(exercicioIdx, exercicio, tipoIndex, treinoIndex);
+    headerDiv.appendChild(btnSubst);
 
     var btnConcluir = document.createElement('button');
     btnConcluir.className = 'btn-ex-concluir';
@@ -166,9 +234,22 @@ function renderExercicioComSeries(exercicioNome, exercicioIdx, tipoIndex, treino
         btnConcluir.onclick = function() { toggleExercicioConcluido(tipoIndex, treinoIndex, ei); };
     })(exercicioIdx);
 
-    headerDiv.appendChild(nomeSpan);
     headerDiv.appendChild(btnConcluir);
     wrapper.appendChild(headerDiv);
+
+    // Nota de execução (apenas exercícios da biblioteca)
+    if (typeof exercicio === 'object' && exercicio !== null && exercicio.notes) {
+        var notesDiv = document.createElement('div');
+        notesDiv.className = 'ex-notes-session';
+        notesDiv.textContent = exercicio.notes;
+        wrapper.appendChild(notesDiv);
+    }
+
+    // Sugestão de progressão inline (se houver registro anterior)
+    if (typeof progInlineEl === 'function') {
+        var _progEl = progInlineEl(nomeEx);
+        if (_progEl) wrapper.appendChild(_progEl);
+    }
 
     // Container das séries
     var setsContainer = document.createElement('div');
@@ -196,7 +277,7 @@ function renderExercicioComSeries(exercicioNome, exercicioIdx, tipoIndex, treino
     btnCopyLast.title = 'Copiar s\u00e9ries do \u00faltimo treino deste exerc\u00edcio';
     (function(ei, eName) {
         btnCopyLast.onclick = function() { copiarUltimoTreino(tipoIndex, treinoIndex, ei, eName); };
-    })(exercicioIdx, exercicioNome);
+    })(exercicioIdx, nomeEx);
 
     actionsDiv.appendChild(btnAdd);
     actionsDiv.appendChild(btnCopyLast);
@@ -482,4 +563,258 @@ function atualizarEstadoConcluido(exercicioIdx, sets) {
     item.classList.toggle('concluido', allDone);
     btn.classList.toggle('concluido', allDone);
     btn.textContent = allDone ? '\u2713 Feito' : 'Concluir';
+}
+
+// =============================================
+//  SUBSTITUIÇÃO DE EXERCÍCIOS
+//  A troca vale só para o treino em andamento. Fica salva até finalizar,
+//  junto com as séries do exercício original, que voltam no próximo treino.
+// =============================================
+
+var SUBST_KEY = 'marceloSubstSessao'; // { [treinoId]: { [exercicioIdx]: {...} } }
+
+function _lerSubstituicoes() {
+    try { return JSON.parse(localStorage.getItem(SUBST_KEY)) || {}; } catch(e) { return {}; }
+}
+
+function carregarSubstituicoes(treinoId) {
+    return _lerSubstituicoes()[treinoId] || {};
+}
+
+function salvarSubstituicoes(treinoId, mapa) {
+    var todas = _lerSubstituicoes();
+    if (Object.keys(mapa).length > 0) todas[treinoId] = mapa;
+    else delete todas[treinoId];
+    localStorage.setItem(SUBST_KEY, JSON.stringify(todas));
+}
+
+/** Exercício que está sendo feito na posição i: o substituto, se houve troca. */
+function exercicioDaSessao(original, i) {
+    var sub = _sessionSubstitutions[i];
+    return (sub && sub.substituto) || original;
+}
+
+/** Devolve as séries dos exercícios originais e esquece as trocas do treino. */
+function desfazerSubstituicoes(tipoId, treinoId) {
+    var mapa = carregarSubstituicoes(treinoId);
+    Object.keys(mapa).forEach(function(i) {
+        if (!mapa[i].permanent && mapa[i].seriesOriginais) {
+            saveSets(tipoId, treinoId, i, mapa[i].seriesOriginais);
+        }
+    });
+    salvarSubstituicoes(treinoId, {});
+    _sessionSubstitutions = {};
+}
+
+var MOTIVOS_SUBSTITUICAO = [
+    'Máquina ocupada',
+    'Dor/desconforto',
+    'Falta de equipamento',
+    'Variação planejada',
+    'Outro'
+];
+
+function abrirModalSubstituicao(exercicioIdx, exercicio, tipoIndex, treinoIndex) {
+    var nomeAtual  = exNome(exercicio);
+    var libId      = (typeof exercicio === 'object' && exercicio) ? exercicio._libId : null;
+    var motivoSel  = MOTIVOS_SUBSTITUICAO[0];
+
+    // Remove modal anterior se existir
+    var oldModal = document.getElementById('modal-substituicao');
+    if (oldModal) oldModal.remove();
+
+    var modal = document.createElement('div');
+    modal.className = 'modal-overlay';
+    modal.id = 'modal-substituicao';
+    modal.style.zIndex = '2100';
+    modal.addEventListener('click', function(e) {
+        if (e.target === modal) modal.remove();
+    });
+
+    var conteudo = document.createElement('div');
+    conteudo.className = 'modal-content sub-modal-content';
+    conteudo.id = 'sub-modal-inner';
+
+    // Alternativas da biblioteca (se exercício vinculado)
+    var altsHtml = '';
+    if (libId && typeof _bibEncontrarPorId === 'function') {
+        var libEx = _bibEncontrarPorId(libId);
+        if (libEx && Array.isArray(libEx.alternatives) && libEx.alternatives.length > 0) {
+            var altItems = libEx.alternatives.map(function(altId) {
+                var altEx = _bibEncontrarPorId(altId);
+                if (!altEx) return '';
+                var cor = (typeof _bibGrupoCores !== 'undefined' && _bibGrupoCores[altEx.muscleGroup])
+                    ? _bibGrupoCores[altEx.muscleGroup] : '#94A3B8';
+                return '<div class="sub-alt-card" onclick="_selecionarSubstitutoLibraria(' + jsArg(altId) + ',' + exercicioIdx + ',' + tipoIndex + ',' + treinoIndex + ')">' +
+                    '<span class="sub-alt-nome">' + esc(altEx.name) + '</span>' +
+                    '<span class="bib-badge bib-badge-grupo" style="background:' + cor + '22;color:' + cor + ';border-color:' + cor + '55">' + esc(altEx.muscleGroup) + '</span>' +
+                    '</div>';
+            }).join('');
+            if (altItems) {
+                altsHtml = '<div class="sub-section">' +
+                    '<h4 class="sub-section-title">Alternativas sugeridas</h4>' +
+                    '<div class="sub-alts-lista">' + altItems + '</div>' +
+                '</div>';
+            }
+        }
+    }
+
+    // Motivos
+    var motivosHtml = MOTIVOS_SUBSTITUICAO.map(function(m) {
+        return '<button class="sub-motivo-btn' + (m === motivoSel ? ' ativo' : '') + '" ' +
+            'onclick="_subSelecionarMotivo(this)">' + esc(m) + '</button>';
+    }).join('');
+
+    conteudo.innerHTML =
+        '<div class="modal-header">' +
+            '<h2>🔄 Substituir Exercício</h2>' +
+            '<p>Exercício atual: <strong>' + esc(nomeAtual) + '</strong></p>' +
+        '</div>' +
+        '<div class="sub-modal-body">' +
+            altsHtml +
+            '<div class="sub-section">' +
+                '<h4 class="sub-section-title">Motivo da substituição</h4>' +
+                '<div class="sub-motivos">' + motivosHtml + '</div>' +
+            '</div>' +
+            '<div class="sub-section">' +
+                '<h4 class="sub-section-title">Escolher da biblioteca</h4>' +
+                '<p style="opacity:.6;font-size:.85rem;margin:0 0 10px">Busque qualquer exercício na biblioteca</p>' +
+                '<button class="btn-bib-treino" style="width:100%" onclick="_abrirBibliotecaSubstituicao(' + exercicioIdx + ',' + tipoIndex + ',' + treinoIndex + ')">📚 Abrir biblioteca</button>' +
+            '</div>' +
+            '<div class="sub-section sub-permanente-wrap">' +
+                '<label class="sub-permanente-label">' +
+                    '<input type="checkbox" id="sub-chk-permanente"> ' +
+                    '<span>Usar sempre essa substituição para <strong>' + esc(nomeAtual) + '</strong></span>' +
+                '</label>' +
+            '</div>' +
+        '</div>' +
+        '<div class="modal-footer">' +
+            '<button class="btn-cancelar" onclick="document.getElementById(\'modal-substituicao\').remove()">Cancelar</button>' +
+        '</div>';
+
+    modal.appendChild(conteudo);
+    document.body.appendChild(modal);
+}
+
+function _subSelecionarMotivo(btn) {
+    var container = btn.closest('.sub-motivos');
+    if (!container) return;
+    container.querySelectorAll('.sub-motivo-btn').forEach(function(b) { b.classList.remove('ativo'); });
+    btn.classList.add('ativo');
+}
+
+function _subGetMotivo() {
+    var ativo = document.querySelector('.sub-motivo-btn.ativo');
+    return ativo ? ativo.textContent.trim() : MOTIVOS_SUBSTITUICAO[0];
+}
+
+function _abrirBibliotecaSubstituicao(exercicioIdx, tipoIndex, treinoIndex) {
+    if (typeof verBiblioteca !== 'function') return;
+
+    // Obter o exercício atual para alimentar o ranking
+    var exercicioAtual = null;
+    if (todosTipos && todosTipos[tipoIndex] && todosTipos[tipoIndex].treinos &&
+        todosTipos[tipoIndex].treinos[treinoIndex]) {
+        exercicioAtual = todosTipos[tipoIndex].treinos[treinoIndex].exercicios[exercicioIdx];
+    }
+
+    // Preferir dados completos da biblioteca (têm movementPattern, alternatives, etc.)
+    var libExAtual = null;
+    if (exercicioAtual && exercicioAtual._libId && typeof _bibEncontrarPorId === 'function') {
+        libExAtual = _bibEncontrarPorId(exercicioAtual._libId);
+    }
+    // Fallback: buscar pelo nome na biblioteca
+    if (!libExAtual && exercicioAtual && typeof carregarBiblioteca === 'function') {
+        var nomeAtual = exNome(exercicioAtual).toLowerCase();
+        var bibLib = carregarBiblioteca();
+        for (var i = 0; i < bibLib.length; i++) {
+            if (bibLib[i].name && bibLib[i].name.toLowerCase() === nomeAtual) {
+                libExAtual = bibLib[i]; break;
+            }
+        }
+    }
+
+    verBiblioteca(false, {
+        exercicioIdx: exercicioIdx,
+        tipoIndex: tipoIndex,
+        treinoIndex: treinoIndex,
+        exercicioAtual: libExAtual || exercicioAtual,
+        onSelect: function(novoEx) {
+            _aplicarSubstituicao(exercicioIdx, tipoIndex, treinoIndex, novoEx);
+        }
+    });
+}
+
+function _selecionarSubstitutoLibraria(altId, exercicioIdx, tipoIndex, treinoIndex) {
+    if (typeof _bibEncontrarPorId !== 'function') return;
+    var novoEx = _bibEncontrarPorId(altId);
+    if (!novoEx) { mostrarNotificacao('⚠️ Exercício não encontrado!', 'warning'); return; }
+    _aplicarSubstituicao(parseInt(exercicioIdx), tipoIndex, treinoIndex, novoEx);
+}
+
+function _aplicarSubstituicao(exercicioIdx, tipoIndex, treinoIndex, novoEx) {
+    var motivo    = _subGetMotivo();
+    var permanente = document.getElementById('sub-chk-permanente');
+    var isPerm    = permanente ? permanente.checked : false;
+
+    var _ids      = obterIds(tipoIndex, treinoIndex);
+    var treino    = todosTipos[tipoIndex].treinos[treinoIndex];
+    var novoExObj = {
+        nome: novoEx.name,
+        _libId: novoEx.id,
+        muscleGroup: novoEx.muscleGroup,
+        defaultSets: novoEx.defaultSets,
+        defaultReps: novoEx.defaultReps,
+        defaultRestSeconds: novoEx.defaultRestSeconds,
+        notes: novoEx.notes
+    };
+
+    // Trocar de novo na mesma sessão mantém o primeiro exercício como original
+    var anterior = _sessionSubstitutions[exercicioIdx];
+    if (anterior && anterior.permanent) anterior = null;
+    var originalExercicio = anterior ? anterior.originalExercicio : treino.exercicios[exercicioIdx];
+
+    // Registrar substituição na sessão
+    _sessionSubstitutions[exercicioIdx] = {
+        originalExercicio: originalExercicio,
+        seriesOriginais: anterior ? anterior.seriesOriginais
+            : loadSets(_ids.tipoId, _ids.treinoId, exercicioIdx).map(function(s) {
+                return { weight: s.weight, reps: s.reps, completed: false };
+            }),
+        substituto: novoExObj,
+        reason: motivo,
+        permanent: isPerm
+    };
+    salvarSubstituicoes(_ids.treinoId, _sessionSubstitutions);
+
+    // "Usar sempre": troca o exercício no próprio treino e guarda o original como alternativa
+    if (isPerm) {
+        treino.exercicios[exercicioIdx] = novoExObj;
+        salvarTodosOsTreinos();
+        if (originalExercicio && originalExercicio._libId) {
+            _bibAddAlternativa(originalExercicio._libId, novoEx.id);
+        }
+    }
+
+    // Fechar modal de substituição
+    var mSub = document.getElementById('modal-substituicao');
+    if (mSub) mSub.remove();
+
+    // Substituir exercício no DOM da sessão
+    // Resetar sets para o novo exercício (padrão da biblioteca)
+    var newSets = [];
+    var numSets = novoEx.defaultSets || 3;
+    for (var i = 0; i < numSets; i++) newSets.push({ weight: 0, reps: 0, completed: false });
+    saveSets(_ids.tipoId, _ids.treinoId, exercicioIdx, newSets);
+
+    // Re-renderizar o card do exercício
+    var oldItem = document.getElementById('exItem_' + exercicioIdx);
+    if (oldItem && oldItem.parentNode) {
+        var novoItem = renderExercicioComSeries(novoExObj, exercicioIdx, tipoIndex, treinoIndex);
+        oldItem.parentNode.replaceChild(novoItem, oldItem);
+    }
+
+    var origNome = exNome(originalExercicio || '');
+    mostrarNotificacao('🔄 ' + (origNome ? origNome + ' → ' : '') + novoEx.name +
+        (isPerm ? ' (a partir de agora)' : ''));
 }

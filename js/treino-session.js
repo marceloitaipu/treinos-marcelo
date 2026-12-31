@@ -12,6 +12,9 @@ function iniciarTreino(index) {
     if (modalTreinoAberto) return; // evita abrir dois modais com toque duplo
     var treino = todosTipos[tipoAtualIndex].treinos[index];
     pararTimer(); // garante que não haja timer ativo de outra sessão
+    // Retoma as substituições se o treino foi fechado sem finalizar
+    var _idsSessao = obterIds(tipoAtualIndex, index);
+    _sessionSubstitutions = carregarSubstituicoes(_idsSessao.treinoId);
 
     var modal = document.createElement('div');
     modal.className = 'modal-overlay';
@@ -26,7 +29,7 @@ function iniciarTreino(index) {
     var exerciciosDiv = document.createElement('div');
     exerciciosDiv.id = 'exerciciosListaTreino';
     treino.exercicios.forEach(function(exercicio, i) {
-        exerciciosDiv.appendChild(renderExercicioComSeries(exercicio, i, tipoAtualIndex, index));
+        exerciciosDiv.appendChild(renderExercicioComSeries(exercicioDaSessao(exercicio, i), i, tipoAtualIndex, index));
     });
 
     // Monta modal
@@ -75,12 +78,17 @@ function fecharTreinoModal(tipoIndex, treinoIndex) {
     }
 
     pararTimer();
-    registrarHistorico(tipoIndex, treinoIndex, treino.nome, treino.exercicios, _treinoStartedAt);
+    registrarHistorico(tipoIndex, treinoIndex, treino.nome, treino.exercicios.map(exercicioDaSessao), _treinoStartedAt);
     desmarcarSeries(_ids.tipoId, _ids.treinoId, treino.exercicios.length);
+    desfazerSubstituicoes(_ids.tipoId, _ids.treinoId); // o próximo treino volta ao exercício original
     _treinoStartedAt = null;
     fecharModal();
     carregarTreinosTipo(tipoIndex);
     mostrarNotificacao('🏁 Treino finalizado! Ótimo trabalho! 💪');
+    // Mostrar sugestões de progressão após um breve delay
+    setTimeout(function() {
+        if (typeof progMostrarPosTreino === 'function') progMostrarPosTreino(tipoIndex, treinoIndex);
+    }, 600);
 }
 
 function zerarProgressoTreino(tipoIndex, treinoIndex) {
@@ -90,6 +98,7 @@ function zerarProgressoTreino(tipoIndex, treinoIndex) {
     treino.exercicios.forEach(function(_, i) {
         clearSets(_zids.tipoId, _zids.treinoId, i);
     });
+    salvarSubstituicoes(_zids.treinoId, {});
     _treinoStartedAt = null;
     fecharModal();
     iniciarTreino(treinoIndex);
@@ -124,6 +133,14 @@ function editarTreino(index) {
     btnAdd.textContent = '➕ Adicionar Exercício';
     btnAdd.onclick = adicionarExercicio;
     exerciciosDiv.appendChild(btnAdd);
+
+    const btnBib = document.createElement('button');
+    btnBib.className = 'btn-add btn-bib-treino';
+    btnBib.textContent = '📚 Da Biblioteca';
+    btnBib.onclick = function() {
+        if (typeof verBiblioteca === 'function') verBiblioteca(true);
+    };
+    exerciciosDiv.appendChild(btnBib);
 
     const conteudo = document.createElement('div');
     conteudo.className = 'modal-content';
@@ -179,8 +196,12 @@ function editarTreino(index) {
 }
 
 function criarItemExercicioEdicao(nomeExercicio, i, origem) {
+    var nome     = exNome(nomeExercicio); // suporta string ou objeto de biblioteca
+    var libId    = (typeof nomeExercicio === 'object' && nomeExercicio !== null && nomeExercicio._libId) ? nomeExercicio._libId : '';
+    var musGroup = (typeof nomeExercicio === 'object' && nomeExercicio !== null && nomeExercicio.muscleGroup) ? nomeExercicio.muscleGroup : '';
+
     const div = document.createElement('div');
-    div.className = 'exercicio-edit';
+    div.className = 'exercicio-edit' + (libId ? ' exercicio-edit--lib' : '');
 
     const btn = document.createElement('button');
     btn.className = 'btn-remove';
@@ -189,14 +210,25 @@ function criarItemExercicioEdicao(nomeExercicio, i, origem) {
 
     const input = document.createElement('input');
     input.type = 'text';
-    input.value = nomeExercicio; // valor definido via .value — sem risco de XSS
+    input.value = nome; // valor definido via .value — sem risco de XSS
     input.className = 'exercicio-input';
     input.dataset.index = i;
     if (origem !== undefined) input.dataset.origem = origem; // índice antes da edição
     input.placeholder = 'Nome do exercício';
+    if (libId)    input.dataset.libId       = libId;
+    if (musGroup) input.dataset.muscleGroup = musGroup;
 
     div.appendChild(btn);
     div.appendChild(input);
+
+    // Badge indicando exercício vinculado à biblioteca
+    if (libId && musGroup) {
+        const badge = document.createElement('span');
+        badge.className = 'ex-lib-badge';
+        badge.textContent = '📚 ' + musGroup;
+        div.appendChild(badge);
+    }
+
     return div;
 }
 
@@ -242,8 +274,23 @@ function salvarEdicaoTreino(index) {
     inputs.forEach(inp => {
         const v = inp.value.trim();
         if (!v) return;
-        novosExercicios.push(v);
         origens.push(inp.dataset.origem === undefined ? null : Number(inp.dataset.origem));
+        const libId = inp.dataset.libId;
+        if (libId) {
+            // Reconstroi objeto de biblioteca mantendo metadados
+            var libEx = (typeof _bibEncontrarPorId === 'function') ? _bibEncontrarPorId(libId) : null;
+            novosExercicios.push({
+                nome: v,
+                _libId: libId,
+                muscleGroup:        inp.dataset.muscleGroup        || (libEx ? libEx.muscleGroup        : ''),
+                defaultSets:        libEx ? libEx.defaultSets        : 3,
+                defaultReps:        libEx ? libEx.defaultReps        : '10-12',
+                defaultRestSeconds: libEx ? libEx.defaultRestSeconds : 90,
+                notes:              libEx ? libEx.notes              : ''
+            });
+        } else {
+            novosExercicios.push(v);
+        }
     });
 
     if (novosExercicios.length === 0) {
@@ -251,11 +298,14 @@ function salvarEdicaoTreino(index) {
         return;
     }
 
+    // Volta as séries dos exercícios trocados em um treino não finalizado
+    const idsEdicao = obterIds(tipoAtualIndex, index);
+    desfazerSubstituicoes(idsEdicao.tipoId, idsEdicao.treinoId);
+
     // As séries são salvas por posição: realinha se exercícios entraram ou saíram
     const totalAntigo = todosTipos[tipoAtualIndex].treinos[index].exercicios.length;
     if (origens.length !== totalAntigo || origens.some((o, i) => o !== i)) {
-        const ids = obterIds(tipoAtualIndex, index);
-        remapearSeries(ids.tipoId, ids.treinoId, totalAntigo, origens);
+        remapearSeries(idsEdicao.tipoId, idsEdicao.treinoId, totalAntigo, origens);
     }
 
     todosTipos[tipoAtualIndex].treinos[index].nome       = novoNome;
@@ -302,4 +352,3 @@ function fecharModalTreinoComConfirmacao(tipoIndex, treinoIndex) {
         fecharTreinoModal(tipoIndex, treinoIndex);
     }
 }
-
