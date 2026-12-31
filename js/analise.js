@@ -270,6 +270,7 @@ function _anMusculosNegligenciados(v2List) {
         var recente = h.date >= limStr;
         if (!Array.isArray(h.exercises)) return;
         h.exercises.forEach(function(ex) {
+            if (!ex.completedSets) return; // estava no treino, mas não foi feito
             var g = _anDetectarMusculo(ex.name || '');
             if (!g) return;
             gruposTotais[g] = true;
@@ -415,6 +416,7 @@ function _anAlertaConcentracao(v2List) {
         if (h.date < limStr) return;
         if (!Array.isArray(h.exercises)) return;
         h.exercises.forEach(function(ex) {
+            if (!ex.completedSets) return; // estava no treino, mas não foi feito
             var g = _anDetectarMusculo(ex.name || '');
             if (!g) return;
             contagemEx[g] = (contagemEx[g] || 0) + 1;

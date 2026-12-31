@@ -464,7 +464,8 @@ function _renderEstatExercicio(exNome, histParam) {
         // Persistir sugestão atualizada
         var _pTodas = carregarSugestoes();
         var _pAnt   = _pTodas[exNome];
-        if (_pAnt && _pAnt.action === _pSug.action && _pAnt.applied) _pSug.applied = true;
+        if (_pAnt && _pAnt.action === _pSug.action &&
+            _pAnt.suggestedWeight === _pSug.suggestedWeight && _pAnt.applied) _pSug.applied = true;
         _pTodas[exNome] = _pSug;
         salvarSugestoes(_pTodas);
         if (_pSug.action !== 'sem_dados') {

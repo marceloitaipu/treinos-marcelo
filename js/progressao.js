@@ -353,8 +353,9 @@ function gerarSugestoesTreino(tipoIndex, treinoIndex) {
 
         var sug    = analisarProgressao(nome, equipment, defReps);
         var antigo = sugestoes[nome];
-        // Preservar 'applied' se a ação não mudou (evitar resetar preferência)
-        if (antigo && antigo.action === sug.action && antigo.applied && !antigo.ignored) {
+        // Preservar 'applied' se a sugestão não mudou (evitar resetar preferência)
+        if (antigo && antigo.action === sug.action &&
+            antigo.suggestedWeight === sug.suggestedWeight && antigo.applied && !antigo.ignored) {
             sug.applied = true;
         }
         sugestoes[nome] = sug;
@@ -434,19 +435,17 @@ function _progBotoesHTML(sug) {
     }
     if (sug.ignored) {
         // Permite desfazer
-        var encIgn = encodeURIComponent(sug.exName);
-        return '<button class="btn-prog-desfazer" onclick="aplicarSugestaoProgressao(decodeURIComponent(\'' +
-            encIgn + '\'))">Desfazer</button>';
+        return '<button class="btn-prog-desfazer" onclick="aplicarSugestaoProgressao(' +
+            jsArg(sug.exName) + ')">Desfazer</button>';
     }
 
-    var enc  = encodeURIComponent(sug.exName);
     var html = '';
     if (sug.action === 'aumentar' && sug.suggestedWeight) {
-        html += '<button class="btn-prog-aplicar" onclick="aplicarSugestaoProgressao(decodeURIComponent(\'' +
-            enc + '\'))">Aplicar ' + sug.suggestedWeight + '\u00A0kg</button>';
+        html += '<button class="btn-prog-aplicar" onclick="aplicarSugestaoProgressao(' +
+            jsArg(sug.exName) + ')">Aplicar ' + sug.suggestedWeight + '\u00A0kg</button>';
     }
-    html += '<button class="btn-prog-ignorar" onclick="ignorarSugestaoProgressao(decodeURIComponent(\'' +
-        enc + '\'))">Ignorar</button>';
+    html += '<button class="btn-prog-ignorar" onclick="ignorarSugestaoProgressao(' +
+        jsArg(sug.exName) + ')">Ignorar</button>';
     return html;
 }
 

@@ -47,13 +47,12 @@ function _agendaHojeISO() {
     return dataLocalISO();
 }
 
-/** Verifica se há registro V2 concluído hoje para um treino específico */
-function _agendaTreinoConcluidoHoje(workoutName) {
-    var hist  = carregarHistoricoV2();
-    var hoje  = _agendaHojeISO();
+/** true se o treino agendado (e não outro qualquer) foi feito na data */
+function _agendaFeitoEm(hist, dataISO, entrada) {
     return hist.some(function(h) {
-        return h.version === 2 && h.date === hoje &&
-               h.workoutName === workoutName && (h.completedSets || 0) > 0;
+        return h.version === 2 && h.date === dataISO &&
+               h.tipoId === entrada.workoutTypeId && h.treinoId === entrada.workoutId &&
+               (h.completedSets || 0) > 0;
     });
 }
 
@@ -88,7 +87,7 @@ function agendaTreinoHoje() {
                     tipoNome:    tipo.nome,
                     treinoNome:  treino.nome,
                     treinoDesc:  treino.descricao || '',
-                    concluido:   _agendaTreinoConcluidoHoje(treino.nome)
+                    concluido:   _agendaFeitoEm(carregarHistoricoV2(), _agendaHojeISO(), entrada)
                 };
             }
         });
@@ -124,11 +123,7 @@ function _agendaResumoSemanal() {
         var isoAlvo = dataLocalISO(dataAlvo);
         if (isoAlvo > hoje) return; // Dia futuro
 
-        var feito = hist.some(function(h) {
-            return h.version === 2 && h.date === isoAlvo &&
-                   (h.completedSets || 0) > 0;
-        });
-        if (feito) concluidos++;
+        if (_agendaFeitoEm(hist, isoAlvo, entrada)) concluidos++;
     });
 
     return { planejados: planejados, descansos: descansos, concluidos: concluidos };
@@ -188,9 +183,7 @@ function _agendaBuildModalHTML() {
         // Verificar se concluído
         var concluidoHoje = false;
         if (entrada.type === 'workout' && (isHoje || isPast)) {
-            concluidoHoje = hist.some(function(h) {
-                return h.version === 2 && h.date === isoAlvo && (h.completedSets || 0) > 0;
-            });
+            concluidoHoje = _agendaFeitoEm(hist, isoAlvo, entrada);
         }
         var badgeConcluido = concluidoHoje
             ? '<span class="ag-badge ag-badge--done">✅ Concluído</span>' : '';
