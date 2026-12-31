@@ -1,6 +1,6 @@
 // Aumente a versão ao publicar mudanças nos arquivos abaixo.
 const CACHE_PREFIX = 'tm-';
-const CACHE_NAME   = CACHE_PREFIX + 'v10.0.0';
+const CACHE_NAME   = CACHE_PREFIX + 'v11.0.0';
 const TEMPO_LIMITE_REDE_MS = 3000;
 
 // Caminhos relativos: funciona na raiz (Firebase) e em subpasta (GitHub Pages).
@@ -16,10 +16,12 @@ const ARQUIVOS = [
     'js/data.js',
     'js/storage.js',
     'js/series.js',
+    'js/config-exercicio.js',
     'js/timer.js',
     'js/treinos.js',
     'js/treino-session.js',
     'js/historico-detalhado.js',
+    'js/recordes.js',
     'js/historico.js',
     'js/evolucao.js',
     'js/agenda.js',
@@ -27,7 +29,9 @@ const ARQUIVOS = [
     'js/progressao.js',
     'js/dashboard.js',
     'js/analise.js',
+    'js/medidas.js',
     'js/backup.js',
+    'js/nuvem.js',
     'js/pwa.js',
     'js/app.js'
 ];

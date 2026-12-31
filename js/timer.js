@@ -58,6 +58,15 @@ function toggleTimer() {
     }
 }
 
+/** Começa o descanso com o tempo do exercício, sem mudar o tempo padrão. */
+function iniciarDescanso(seg) {
+    timerTotal = seg;
+    resetarTimer();
+    const input = document.getElementById('timerInputSeg');
+    if (input) input.value = seg;
+    iniciarTimer();
+}
+
 function iniciarTimer() {
     if (timerAtual <= 0) resetarTimer();
     clearInterval(timerInterval);

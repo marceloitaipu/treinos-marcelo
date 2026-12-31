@@ -39,6 +39,7 @@ function construirRegistroV2(tipoIndex, treinoIndex, startedAt) {
     var totalCompSets = 0;
     var totalReps     = 0;
 
+    var recordes  = calcularRecordes(); // antes deste treino
     var exercises = treino.exercicios.map(function(ex, i) {
         var nome    = exercicioDaSessao(ex, i); // o substituto, se houve troca
         var rawSets = loadSets(_ids.tipoId, _ids.treinoId, i);
@@ -67,6 +68,10 @@ function construirRegistroV2(tipoIndex, treinoIndex, startedAt) {
             totalReps:     exReps,
             sets:          setsOut
         };
+
+        var maior   = setsOut.reduce(function(m, s) { return s.completed ? Math.max(m, s.weight) : m; }, 0);
+        var recorde = recordes[exEntry.name];
+        if (recorde && maior > recorde.peso) exEntry.record = { weight: maior, previous: recorde.peso };
 
         // Verificar se houve substituição nesta sessão para este índice
         if (typeof _sessionSubstitutions !== 'undefined' && _sessionSubstitutions[i]) {

@@ -16,6 +16,9 @@ document.addEventListener('DOMContentLoaded', function () {
     carregarTreinos();
     renderDashboard();
 
+    // Pede ao navegador para não apagar os dados quando faltar espaço
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
     // Atalho do ícone (manifest.json)
     if (new URLSearchParams(location.search).get('acao') === 'historico') verHistorico();
 
@@ -112,6 +115,7 @@ function deletarTipoAtual() {
         treino.exercicios.forEach(function(_, i) {
             clearSets(tipo.id, treino.id, i);
         });
+        esquecerTreino(treino.id);
     });
 
     const nomeApagado = tipo.nome;
@@ -128,10 +132,7 @@ function deletarTipoAtual() {
 // =============================================
 function novoTreinoNoTipo() {
     const tipo = todosTipos[tipoAtualIndex];
-    const letras = ['A','B','C','D','E','F','G','H'];
-    const letrasUsadas = tipo.treinos.map(function(t){ return t.letra; });
-    const proximaLetra = letras.find(function(l){ return !letrasUsadas.includes(l); })
-                       || String.fromCharCode(65 + tipo.treinos.length);
+    const proximaLetra = proximaLetraTreino(tipo);
     const classesDisponiveis = ['treino-a','treino-b','treino-c','treino-d','treino-e'];
     const classeIdx = tipo.treinos.length % classesDisponiveis.length;
     const classeEscolhida = classesDisponiveis[classeIdx];
